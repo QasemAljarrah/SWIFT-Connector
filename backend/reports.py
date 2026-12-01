@@ -52,6 +52,7 @@ POLICY_WORDS = {"FLAG_AND_WARN": "Flag and warn", "HOLD": "Hold for manual revie
 MATCH_LEVEL_WORDS = {
     "EXACT_HASH": "Identical message", "UETR": "Same UETR", "TRN_REFERENCE": "Same sender reference",
     "PROTOCOL_FLAG": "PDE / PDM flag", "FINANCIAL_ATTRIBUTES": "Same payment details",
+    "FIELD_MATCH": "All selected fields match",
 }
 SFTP_DIRECTORIES = (
     ("input_dir", "Inbox (core → SWIFT)"), ("swift_to_core_dir", "Inbox (SWIFT → core)"),

@@ -66,15 +66,15 @@ function statusBadge(status) {
 // ---------- duplicate payment flag ----------
 const DUP_LEVELS = {
   EXACT_HASH: { label: 'Identical message', key: 'exact_hash_enabled' },
+  FIELD_MATCH: { label: 'All selected fields match', key: 'field_match_enabled' },
   UETR: { label: 'Same UETR', key: 'uetr_enabled' },
   TRN_REFERENCE: { label: 'Same sender reference', key: 'trn_reference_enabled' },
   PROTOCOL_FLAG: { label: 'PDE / PDM flag', key: 'pde_pdm_enabled' },
   FINANCIAL_ATTRIBUTES: { label: 'Same payment details', key: 'financial_attributes_enabled' },
 };
 const DUP_CHECKS = [
-  ['exact_hash_enabled', 'Identical message'], ['uetr_enabled', 'Same UETR'],
-  ['trn_reference_enabled', 'Same reference'], ['pde_pdm_enabled', 'PDE / PDM flag'],
-  ['financial_attributes_enabled', 'Same payment details'],
+  ['exact_hash_enabled', 'Identical message'], ['field_match_enabled', 'All selected fields match'],
+  ['pde_pdm_enabled', 'PDE / PDM flag'],
 ];
 const DUP_TONE = { CRITICAL: 'critical', HIGH: 'high', MEDIUM: 'medium', NONE: 'none' };
 const POLICY_WORDS = { FLAG_AND_WARN: 'Flag and warn', HOLD: 'Hold for review', LOG_ONLY: 'Log only' };

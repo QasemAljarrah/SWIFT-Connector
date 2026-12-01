@@ -1434,3 +1434,11 @@ body:not(.sidebar-collapsed) .cc-savebar { left: calc(50% + 144px); }
 .cc-folder-server[data-server="swift"] { background: var(--ds-primary-soft); color: var(--ds-primary-text); }
 .two-servers .cc-folder-server { display: inline-block; }
 .two-servers .cc-folder-num { grid-row: 1 / span 4; }
+
+/* ── Duplicate detection · fields matched together (AND) ── */
+.cc-dup-fields { margin: var(--ds-space-4) 0 0; padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface-sunken); }
+.cc-dup-fields legend { float: none; width: auto; display: flex; align-items: center; gap: var(--ds-space-2); margin: 0 0 var(--ds-space-3); padding: 0; font-size: var(--ds-fs-md); font-weight: var(--ds-fw-semibold); color: var(--ds-text); }
+.cc-dup-fields.off { opacity: 0.6; }
+.cc-toggle-grid-sm { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.cc-option-sm small { font-size: var(--ds-fs-xs); }
+#dup-fields-summary { color: var(--ds-text-secondary); font-weight: var(--ds-fw-medium); margin-top: var(--ds-space-3); }

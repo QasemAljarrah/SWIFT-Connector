@@ -69,3 +69,52 @@ def test_hold_policy_sends_clean_duplicate_to_manual_review():
     assert warned["status"] == "CLEAN"
     untouched = _apply_duplicate_policy({"status": "CLEAN", "summary": "ok"}, {"is_duplicate": False})
     assert untouched["status"] == "CLEAN" and untouched["summary"] == "ok"
+
+
+# ── Matching on all selected fields (AND) ─────────────────────────────────────
+from backend.duplicate_service import (  # noqa: E402
+    DEFAULT_MATCH_FIELDS, clean_match_fields, compared_fields, fields_match, load_duplicate_rules,
+)
+
+BASE = {"sender_bic": "BANKDEFFXXX", "receiver_bic": "BANKGB2LXXX", "amount": 1500.0, "currency": "EUR",
+        "value_date": "2026-12-01", "beneficiary": "JOHN SMITH", "message_reference": "REF1", "uetr": None,
+        "ordering_customer": "ACME LTD"}
+
+
+def test_every_selected_field_must_match():
+    fields = ["sender_bic", "receiver_bic", "amount", "currency"]
+    assert fields_match(BASE, dict(BASE), fields)
+    # one field different is enough to say "not a duplicate" (AND, not OR)
+    assert not fields_match(BASE, {**BASE, "receiver_bic": "OTHRUS33XXX"}, fields)
+    assert not fields_match(BASE, {**BASE, "amount": 1500.01}, fields)
+    assert not fields_match(BASE, {**BASE, "sender_bic": "OTHRDEFFXXX"}, fields)
+
+
+def test_sender_and_receiver_compare_the_bank_not_the_branch():
+    assert fields_match(BASE, {**BASE, "sender_bic": "BANKDEFF500", "receiver_bic": "bankgb2l"},
+                        ["sender_bic", "receiver_bic"])
+
+
+def test_a_field_missing_on_either_side_never_matches():
+    assert not fields_match(BASE, {**BASE, "beneficiary": None}, ["beneficiary", "amount"])
+    present, missing = compared_fields(BASE, ["sender_bic", "uetr"])
+    assert present == ["sender_bic"] and missing == ["uetr"]
+
+
+def test_parties_ignore_case_spacing_and_punctuation():
+    assert fields_match(BASE, {**BASE, "beneficiary": "john  smith."}, ["beneficiary"])
+
+
+def test_rules_default_to_sender_receiver_and_payment_details(tmp_path):
+    rules = load_duplicate_rules(tmp_path / "missing.json")
+    assert rules["field_match_enabled"] is True and rules["match_fields"] == DEFAULT_MATCH_FIELDS
+    assert {"sender_bic", "receiver_bic"} <= set(rules["match_fields"])
+    assert clean_match_fields(["amount", "bogus", "sender_bic"]) == ["sender_bic", "amount"]
+
+
+def test_rules_need_a_field_when_matching_is_on():
+    import pytest
+    from backend.schemas import DuplicateRulesUpdate
+    with pytest.raises(ValueError, match="at least one field"):
+        DuplicateRulesUpdate(field_match_enabled=True, match_fields=[])
+    assert DuplicateRulesUpdate(field_match_enabled=False, match_fields=[]).match_fields == []

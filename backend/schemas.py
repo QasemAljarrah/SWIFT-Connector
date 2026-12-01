@@ -371,13 +371,26 @@ class DuplicateCheckRequest(BaseModel):
     rules: dict[str, Any] | None = None
 
 
+DUPLICATE_MATCH_FIELD = Literal["sender_bic", "receiver_bic", "message_reference", "uetr", "ordering_customer",
+                                "beneficiary", "amount", "currency", "value_date"]
+
+
 class DuplicateRulesUpdate(BaseModel):
     exact_hash_enabled: bool = True
+    field_match_enabled: bool = True
+    match_fields: list[DUPLICATE_MATCH_FIELD] = Field(
+        default_factory=lambda: ["sender_bic", "receiver_bic", "beneficiary", "amount", "currency", "value_date"])
+    pde_pdm_enabled: bool = True
     trn_reference_enabled: bool = True
     uetr_enabled: bool = True
-    pde_pdm_enabled: bool = True
     financial_attributes_enabled: bool = True
     lookback_window_days: int = Field(ge=1, le=365, default=30)
     policy_action: Literal["FLAG_AND_WARN", "HOLD", "LOG_ONLY"] = "FLAG_AND_WARN"
+
+    @model_validator(mode="after")
+    def need_a_field_to_match_on(self):
+        if self.field_match_enabled and not self.match_fields:
+            raise ValueError("Choose at least one field to match on, or switch \"All selected fields match\" off.")
+        return self
 
 

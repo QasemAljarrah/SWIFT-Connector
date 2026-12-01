@@ -35,11 +35,30 @@ logger = logging.getLogger("swift.duplicate_detection")
 RULES_FILE = DUPLICATE_RULES_PATH
 REGISTRY_FILE = DATA_DIR / "duplicate_registry.json"
 
+# Fields an earlier payment is compared on. A stored message is a duplicate only when it
+# matches on ALL of the selected fields (AND).
+MATCH_FIELDS: dict[str, str] = {
+    "sender_bic": "Sender bank (BIC)",
+    "receiver_bic": "Receiver bank (BIC)",
+    "message_reference": "Sender reference (:20: / MsgId)",
+    "uetr": "UETR",
+    "ordering_customer": "Ordering customer",
+    "beneficiary": "Beneficiary",
+    "amount": "Amount",
+    "currency": "Currency",
+    "value_date": "Value date",
+}
+DEFAULT_MATCH_FIELDS = ["sender_bic", "receiver_bic", "beneficiary", "amount", "currency", "value_date"]
+
 DEFAULT_RULES = {
     "exact_hash_enabled": True,
+    "field_match_enabled": True,
+    "match_fields": list(DEFAULT_MATCH_FIELDS),
+    "pde_pdm_enabled": True,
+    # Earlier versions checked these one by one (any match = duplicate). Kept so old rule files
+    # load; matching now uses match_fields.
     "trn_reference_enabled": True,
     "uetr_enabled": True,
-    "pde_pdm_enabled": True,
     "financial_attributes_enabled": True,
     "lookback_window_days": 30,
     "policy_action": "FLAG_AND_WARN",  # "FLAG_AND_WARN", "HOLD", "LOG_ONLY"
@@ -61,7 +80,14 @@ def load_duplicate_rules(path: Path | None = None) -> dict[str, Any]:
                     rules.update({k: v for k, v in data.items() if k in DEFAULT_RULES})
         except Exception as exc:
             logger.warning("Could not load duplicate rules from %s: %s", target, exc)
+    rules["match_fields"] = clean_match_fields(rules.get("match_fields"))
     return rules
+
+
+def clean_match_fields(fields: Any) -> list[str]:
+    """Known match fields in catalog order (unknown names dropped)."""
+    chosen = {str(f) for f in fields} if isinstance(fields, (list, tuple)) else set(DEFAULT_MATCH_FIELDS)
+    return [key for key in MATCH_FIELDS if key in chosen]
 
 
 def save_duplicate_rules(new_rules: dict[str, Any], path: Path | None = None) -> dict[str, Any]:
@@ -69,6 +95,7 @@ def save_duplicate_rules(new_rules: dict[str, Any], path: Path | None = None) ->
     target.parent.mkdir(parents=True, exist_ok=True)
     current = load_duplicate_rules(target)
     current.update({k: v for k, v in new_rules.items() if k in DEFAULT_RULES})
+    current["match_fields"] = clean_match_fields(current.get("match_fields"))
     with open(target, "w", encoding="utf-8") as f:
         json.dump(current, f, indent=2)
     return current
@@ -111,6 +138,42 @@ def _mx_party(raw_message: str, element: str) -> str | None:
     iban = re.search(r"<(?:\w+:)?(?:IBAN|Id)>([^<]+)<", account)
     parts = [part.group(1).strip() for part in (iban, name) if part]
     return " ".join(parts) or None
+
+
+def comparable(field: str, value: Any) -> Any:
+    """The form a match field is compared in; None when the value is missing."""
+    if value in (None, ""):
+        return None
+    if field in ("sender_bic", "receiver_bic"):
+        bic = re.sub(r"[^A-Z0-9]", "", str(value).upper())
+        return bic[:8] or None              # the bank (institution), whatever the branch code
+    if field in ("ordering_customer", "beneficiary"):
+        return normalize_party(value)
+    if field == "amount":
+        try:
+            return round(float(value), 2)
+        except (TypeError, ValueError):
+            return None
+    if field == "uetr":
+        return str(value).strip().lower() or None
+    return str(value).strip().upper() or None
+
+
+def compared_fields(descriptors: dict[str, Any], fields: list[str]) -> tuple[list[str], list[str]]:
+    """(fields this message can be compared on, selected fields it does not carry)."""
+    present = [f for f in fields if comparable(f, descriptors.get(f)) is not None]
+    return present, [f for f in fields if f not in present]
+
+
+def fields_match(mine: dict[str, Any], other: dict[str, Any], fields: list[str]) -> bool:
+    """True only when every field is present in both messages and equal (AND)."""
+    if not fields:
+        return False
+    for field in fields:
+        value = comparable(field, mine.get(field))
+        if value is None or value != comparable(field, other.get(field)):
+            return False
+    return True
 
 
 def _jsonable(value: Any) -> Any:
@@ -295,54 +358,46 @@ def find_duplicates_in_database(descriptors: dict[str, Any], database_store: Any
                     add("EXACT_HASH", "CRITICAL", 100, "Identical message content",
                         f"Byte-for-byte identical to message #{row['message_id']} (SHA-256 {descriptors['message_hash'][:12]}…).", row)
 
-            if rules.get("uetr_enabled", True) and descriptors.get("uetr"):
-                # Cover payments (MT202COV) and gpi status messages legitimately share a UETR
-                # with the underlying payment, so only the same message type counts.
+            fields = clean_match_fields(rules.get("match_fields"))
+            compared, missing = compared_fields(descriptors, fields)
+            # Strict AND: a selected field this message does not carry cannot match, so the
+            # check is not run (the result lists it under "not_compared").
+            if rules.get("field_match_enabled", True) and compared and not missing:
+                # Narrow the candidates with the stored columns, then compare every selected
+                # field on the candidate itself: a duplicate matches on ALL of them (AND).
+                conditions, params = ["m.message_type = :mt"], {**base, "mt": message_type}
+                column_ready = {
+                    "message_reference": True, "uetr": True, "sender_bic": True, "receiver_bic": True,
+                    "currency": has("swift_messages", "currency"), "amount": has("swift_messages", "amount"),
+                    "value_date": has("swift_messages", "value_date"),
+                }
+                for field in compared:
+                    value = comparable(field, descriptors.get(field))
+                    if not column_ready.get(field):
+                        continue                    # party fields: compared on the message text below
+                    if field in ("sender_bic", "receiver_bic"):
+                        conditions.append(f"upper(substr(m.{field}, 1, 8)) = :{field}")
+                    elif field == "uetr":
+                        conditions.append("lower(m.uetr) = :uetr")
+                    elif field == "value_date":
+                        conditions.append("m.value_date = CAST(:value_date AS date)")
+                    elif field == "currency":
+                        conditions.append("upper(m.currency) = :currency")
+                    else:
+                        conditions.append(f"m.{field} = :{field}")
+                    params[field] = descriptors.get(field) if field in ("amount", "value_date", "message_reference") else value
+                limit = FINANCIAL_CANDIDATE_LIMIT if len(conditions) > 1 else 200
                 rows = conn.execute(text(
-                    f"SELECT {MATCH_COLUMNS} FROM {messages} m WHERE lower(m.uetr) = :uetr AND m.message_type = :mt "
-                    f"AND {window} ORDER BY m.received_at DESC LIMIT 5"),
-                    {**base, "uetr": descriptors["uetr"], "mt": message_type}).mappings().all()
-                for row in rows:
-                    add("UETR", "HIGH", 95, "Same UETR already used",
-                        f"{message_type} #{row['message_id']} carries the same UETR {descriptors['uetr']}.", row)
-
-            if rules.get("trn_reference_enabled", True) and descriptors.get("message_reference"):
-                # A reference is only unique per sender; another bank may use the same text.
-                sender_clause = ("AND (m.sender_bic IS NULL OR upper(substr(m.sender_bic,1,8)) = :sender8)"
-                                 if descriptors.get("sender_bic") else "")
-                rows = conn.execute(text(
-                    f"SELECT {MATCH_COLUMNS} FROM {messages} m WHERE m.message_reference = :ref AND m.message_type = :mt "
-                    f"{sender_clause} AND {window} ORDER BY m.received_at DESC LIMIT 5"),
-                    {**base, "ref": descriptors["message_reference"], "mt": message_type,
-                     "sender8": str(descriptors.get("sender_bic") or "")[:8].upper()}).mappings().all()
-                label = "MsgId" if descriptors.get("message_family") == "MX" else ":20:"
-                for row in rows:
-                    add("TRN_REFERENCE", "HIGH", 90, "Sender reference reused",
-                        f"{label} {descriptors['message_reference']} is also used by message #{row['message_id']} "
-                        f"from the same sender.", row)
-
-            financial_ready = all(has("swift_messages", column) for column in ("currency", "amount", "value_date"))
-            if (rules.get("financial_attributes_enabled", True) and financial_ready and descriptors.get("currency")
-                    and descriptors.get("amount") is not None and descriptors.get("value_date")
-                    and descriptors.get("beneficiary")):
-                rows = conn.execute(text(
-                    f"SELECT {MATCH_COLUMNS}, m.raw_message FROM {messages} m WHERE m.currency = :ccy AND m.amount = :amount "
-                    f"AND m.value_date = CAST(:vdate AS date) AND m.message_type = :mt AND {window} "
-                    f"ORDER BY m.received_at DESC LIMIT {FINANCIAL_CANDIDATE_LIMIT}"),
-                    {**base, "ccy": descriptors["currency"], "amount": descriptors["amount"],
-                     "vdate": descriptors["value_date"], "mt": message_type}).mappings().all()
-                beneficiary = normalize_party(descriptors["beneficiary"])
-                ordering = normalize_party(descriptors.get("ordering_customer"))
+                    f"SELECT {MATCH_COLUMNS}, m.raw_message FROM {messages} m WHERE {' AND '.join(conditions)} "
+                    f"AND {window} ORDER BY m.received_at DESC LIMIT {limit}"), params).mappings().all()
+                labels = [MATCH_FIELDS[f].split(" (")[0].lower() for f in compared]
                 for row in rows:
                     other = extract_swift_descriptors(row["raw_message"] or "")
-                    if normalize_party(other.get("beneficiary")) != beneficiary:
+                    if not fields_match(descriptors, other, compared):
                         continue
-                    other_ordering = normalize_party(other.get("ordering_customer"))
-                    if ordering and other_ordering and ordering != other_ordering:
-                        continue
-                    add("FINANCIAL_ATTRIBUTES", "MEDIUM", 80, "Same payment details",
-                        f"Message #{row['message_id']} pays the same {descriptors['currency']} {descriptors['amount']:,.2f} "
-                        f"to the same beneficiary for value date {descriptors['value_date']}.", row)
+                    add("FIELD_MATCH", "HIGH", min(98, 70 + 4 * len(compared)), "Matches an earlier payment",
+                        f"Message #{row['message_id']} matches on all selected fields: {', '.join(labels)}.",
+                        row, matched_fields=compared)
     except Exception as exc:
         logger.warning("duplicate_check_failed message_id=%s error=%s", message_id, exc)
         return detections, f"Stored messages could not be fully compared ({type(exc).__name__})."
@@ -352,10 +407,12 @@ def find_duplicates_in_database(descriptors: dict[str, Any], database_store: Any
 
 # ── Verdict ───────────────────────────────────────────────────────────────────
 
-LEVEL_ORDER = ("EXACT_HASH", "UETR", "TRN_REFERENCE", "PROTOCOL_FLAG", "FINANCIAL_ATTRIBUTES")
+LEVEL_ORDER = ("EXACT_HASH", "FIELD_MATCH", "UETR", "TRN_REFERENCE", "PROTOCOL_FLAG", "FINANCIAL_ATTRIBUTES")
 VERDICTS = {
     "EXACT_HASH": ("EXACT_DUPLICATE", "CRITICAL", "Identical message received again",
                    "This exact message was already received. Confirm the resubmission was intentional before releasing it."),
+    "FIELD_MATCH": ("BUSINESS_DUPLICATE", "HIGH", "Matches an earlier payment",
+                    "An earlier payment matches on every selected field. Hold for duplicate payment review before releasing."),
     "UETR": ("BUSINESS_DUPLICATE", "HIGH", "Same transaction seen before",
              "The transaction identifier already exists. Hold for duplicate payment review before releasing."),
     "TRN_REFERENCE": ("BUSINESS_DUPLICATE", "HIGH", "Same transaction seen before",
@@ -409,7 +466,10 @@ def analyze_duplicate(raw_message: str, database_store: Any = None, rules: dict[
         "recommendation": recommendation,
         "policy_action": active_rules.get("policy_action", "FLAG_AND_WARN"),
         "lookback_window_days": _window_days(active_rules),
-        "checks": {key: bool(active_rules.get(key, True)) for key in DEFAULT_RULES if key.endswith("_enabled")},
+        "checks": {key: bool(active_rules.get(key, True))
+                   for key in ("exact_hash_enabled", "field_match_enabled", "pde_pdm_enabled")},
+        "match_fields": clean_match_fields(active_rules.get("match_fields")),
+        "not_compared": compared_fields(descriptors, clean_match_fields(active_rules.get("match_fields")))[1],
         "complete": error is None,
         "error": error,
         "descriptors": descriptors,

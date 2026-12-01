@@ -1212,8 +1212,7 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                     "detail": f"No answer from {config.get('host')} within 20 s", "issues": []}
         return {"checked_at": time.time(), "sftp": sftp, "pipeline": pipeline_health()}
 
-    DUPLICATE_SIGNALS = ("exact_hash_enabled", "trn_reference_enabled", "uetr_enabled",
-                         "pde_pdm_enabled", "financial_attributes_enabled")
+    DUPLICATE_SIGNALS = ("exact_hash_enabled", "field_match_enabled", "pde_pdm_enabled")
 
     def duplicate_summary() -> dict[str, Any]:
         try:

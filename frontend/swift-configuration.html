@@ -6,7 +6,7 @@
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=1" rel="stylesheet">
   <link href="/static/css/style.css?v=11" rel="stylesheet">
   <link href="/static/css/theme.css?v=2" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
-  <link href="/static/css/settings.css?v=41" rel="stylesheet">
+  <link href="/static/css/settings.css?v=42" rel="stylesheet">
   <link href="/static/css/rules-designs.css?v=8" rel="stylesheet">
   <script>
     (function(){
@@ -36,7 +36,7 @@
     <div class="sidebar-section-heading">OPERATIONS</div>
     <a class="btn btn-outline-secondary btn-sm" href="/configuration">
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
-      Control Center
+      System monitor
     </a>
     <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
@@ -246,6 +246,13 @@
           </div>
         </header>
         <div class="cc-toggle-grid" id="dup-toggles"></div>
+        <fieldset class="cc-dup-fields" id="dup-fields-box">
+          <legend>Fields to match on <span class="ds-status ds-status--info">All must match (AND)</span></legend>
+          <div class="cc-toggle-grid cc-toggle-grid-sm" id="dup-fields"></div>
+          <div class="invalid-feedback" id="dup-fields-error">Tick at least one field, or switch “All selected fields match” off.</div>
+          <p class="form-text mb-0" id="dup-fields-summary" aria-live="polite"></p>
+          <p class="form-text mb-0">If a payment does not carry one of the ticked fields (for example no UETR), it is not compared, so a missing field never counts as a match.</p>
+        </fieldset>
         <div class="row g-3 mt-1">
           <div class="col-md-4">
             <label class="form-label" for="dup-window">Look-back window (days)</label>
@@ -392,7 +399,7 @@
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
 <script src="/static/js/country-detect.js?v=5"></script>
-<script src="/static/js/swift-config.js?v=21"></script>
+<script src="/static/js/swift-config.js?v=22"></script>
 <script src="/static/js/workspace.js?v=18"></script>
 </body>
 </html>

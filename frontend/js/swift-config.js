@@ -546,11 +546,21 @@ $('rules-save').addEventListener('click', event => withBusy(event.currentTarget,
 // 05 · Duplicate checks
 // =============================================================================
 const DUP_TOGGLES = [
-  ['exact_hash_enabled', 'Identical message', 'Same content byte-for-byte (SHA-256).'],
-  ['trn_reference_enabled', 'Same sender reference', 'Field :20: (MT) or MsgId (MX) seen before.'],
-  ['uetr_enabled', 'Same UETR', 'The end-to-end tracking reference was already used.'],
-  ['pde_pdm_enabled', 'PDE / PDM flags', 'Sender marked the message as a possible duplicate.'],
-  ['financial_attributes_enabled', 'Same payment details', 'Amount, currency, value date and parties all match.'],
+  ['field_match_enabled', 'All selected fields match', 'An earlier payment is a duplicate only when it matches on every field ticked below.'],
+  ['exact_hash_enabled', 'Identical message', 'Same content byte-for-byte (SHA-256). Flags on its own.'],
+  ['pde_pdm_enabled', 'PDE / PDM flags', 'Sender marked the message as a possible duplicate. Flags on its own.'],
+];
+// Compared together (AND). Order and keys match MATCH_FIELDS in duplicate_service.py.
+const DUP_FIELDS = [
+  ['sender_bic', 'Sender bank (BIC)', 'First 8 characters: the bank, whatever the branch.'],
+  ['receiver_bic', 'Receiver bank (BIC)', 'First 8 characters: the bank, whatever the branch.'],
+  ['message_reference', 'Sender reference', 'Field :20: (MT) or MsgId (MX).'],
+  ['uetr', 'UETR', 'End-to-end tracking reference.'],
+  ['ordering_customer', 'Ordering customer', 'Field :50a: (MT) or Dbtr (MX).'],
+  ['beneficiary', 'Beneficiary', 'Field :59a: (MT) or Cdtr (MX).'],
+  ['amount', 'Amount', 'Exact amount.'],
+  ['currency', 'Currency', 'ISO currency code.'],
+  ['value_date', 'Value date', 'Settlement date.'],
 ];
 
 function renderDupToggles() {
@@ -571,10 +581,51 @@ function renderDupToggles() {
     label.append(input, text);
     root.append(label);
   }
+  const fields = $('dup-fields');
+  for (const [key, title, help] of DUP_FIELDS) {
+    const label = document.createElement('label');
+    label.className = 'cc-option cc-option-sm';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = 'form-check-input';
+    input.id = `dup-field-${key}`;
+    input.dataset.field = key;
+    input.setAttribute('aria-describedby', 'dup-fields-error');
+    input.addEventListener('change', updateDupFields);
+    const text = document.createElement('span');
+    const strong = document.createElement('strong');
+    strong.textContent = title;
+    const small = document.createElement('small');
+    small.textContent = help;
+    text.append(strong, small);
+    label.append(input, text);
+    fields.append(label);
+  }
+  $('dup-field_match_enabled').addEventListener('change', updateDupFields);
+}
+
+function selectedDupFields() {
+  return DUP_FIELDS.map(([key]) => key).filter(key => $(`dup-field-${key}`).checked);
+}
+
+// The field list only applies while "All selected fields match" is on; it needs at least one field.
+function updateDupFields() {
+  const on = $('dup-field_match_enabled').checked;
+  const chosen = selectedDupFields();
+  $('dup-fields-box').classList.toggle('off', !on);
+  $('dup-fields').querySelectorAll('input').forEach(input => { input.disabled = !on; });
+  const names = DUP_FIELDS.filter(([key]) => chosen.includes(key)).map(([, title]) => title.replace(/^(.)/, c => c.toLowerCase()));
+  $('dup-fields-summary').textContent = !on ? 'Off: payments are not compared field by field.'
+    : names.length ? `A payment is a duplicate when ${names.join(' AND ')} all match an earlier payment.`
+    : '';
+  const invalid = on && !chosen.length;
+  $('dup-fields-error').classList.toggle('d-block', invalid);
+  $('dup-fields').setAttribute('aria-invalid', String(invalid));
 }
 
 function dupPayload() {
   const payload = Object.fromEntries(DUP_TOGGLES.map(([key]) => [key, $(`dup-${key}`).checked]));
+  payload.match_fields = selectedDupFields();
   payload.lookback_window_days = Math.min(365, Math.max(1, Number($('dup-window').value) || 30));
   payload.policy_action = $('dup-policy').value;
   return payload;
@@ -583,6 +634,9 @@ function dupPayload() {
 async function loadDuplicates() {
   const config = await api('/api/duplicate-rules');
   for (const [key] of DUP_TOGGLES) $(`dup-${key}`).checked = config[key] !== false;
+  const chosen = config.match_fields || [];
+  for (const [key] of DUP_FIELDS) $(`dup-field-${key}`).checked = chosen.includes(key);
+  updateDupFields();
   $('dup-window').value = config.lookback_window_days || 30;
   $('dup-policy').value = config.policy_action || 'FLAG_AND_WARN';
   markSaved('duplicates');
@@ -593,14 +647,21 @@ const DUP_POLICY_LABELS = { FLAG_AND_WARN: 'Flag and warn', HOLD: 'Hold for revi
 function updateDupTile() {
   const payload = dupPayload();
   const on = DUP_TOGGLES.filter(([key]) => payload[key]).length;
-  setTile('duplicates', on ? 'ok' : 'warn', `${on} of ${DUP_TOGGLES.length} signals on`,
+  const fields = payload.field_match_enabled ? ` · match on ${payload.match_fields.length} field${payload.match_fields.length === 1 ? '' : 's'}` : '';
+  setTile('duplicates', on ? 'ok' : 'warn', `${on} of ${DUP_TOGGLES.length} checks on${fields}`,
     `${DUP_POLICY_LABELS[payload.policy_action] || payload.policy_action} · ${payload.lookback_window_days}-day window`);
 }
 
 async function saveDuplicates() {
   setMsg('duplicates', 'Saving…', 'busy');
   try {
-    await send('/api/duplicate-rules', 'POST', dupPayload());
+    const payload = dupPayload();
+    if (payload.field_match_enabled && !payload.match_fields.length) {
+      updateDupFields();
+      $('dup-fields').querySelector('input')?.focus();
+      throw new Error('Tick at least one field to match on.');
+    }
+    await send('/api/duplicate-rules', 'POST', payload);
     markSaved('duplicates');
     updateDupTile();
     setMsg('duplicates', 'Saved.', 'ok');
