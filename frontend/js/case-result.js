@@ -73,7 +73,7 @@ const DUP_LEVELS = {
   FINANCIAL_ATTRIBUTES: { label: 'Same payment details', key: 'financial_attributes_enabled' },
 };
 const DUP_CHECKS = [
-  ['exact_hash_enabled', 'Identical message'], ['field_match_enabled', 'All selected fields match'],
+  ['field_match_enabled', 'All selected fields match'],
   ['pde_pdm_enabled', 'PDE / PDM flag'],
 ];
 const DUP_TONE = { CRITICAL: 'critical', HIGH: 'high', MEDIUM: 'medium', NONE: 'none' };

@@ -547,7 +547,6 @@ $('rules-save').addEventListener('click', event => withBusy(event.currentTarget,
 // =============================================================================
 const DUP_TOGGLES = [
   ['field_match_enabled', 'All selected fields match', 'An earlier payment is a duplicate only when it matches on every field ticked below.'],
-  ['exact_hash_enabled', 'Identical message', 'Same content byte-for-byte (SHA-256). Flags on its own.'],
   ['pde_pdm_enabled', 'PDE / PDM flags', 'Sender marked the message as a possible duplicate. Flags on its own.'],
 ];
 // Compared together (AND). Order and keys match MATCH_FIELDS in duplicate_service.py.

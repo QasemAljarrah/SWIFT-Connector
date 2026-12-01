@@ -1,12 +1,13 @@
 """Duplicate SWIFT payment detection.
 
-Signals, strongest first:
-- EXACT_HASH            the identical message (SHA-256) was received before.
-- UETR                  another message of the same type reuses the UETR.
-- TRN_REFERENCE         the same sender reused its :20: / MsgId reference on the same message type.
-- PROTOCOL_FLAG         the sender marked the message {PDE} / {PDM} (possible duplicate).
-- FINANCIAL_ATTRIBUTES  same type, currency, amount, value date and beneficiary
-                        (and ordering customer when both messages carry one).
+Checks:
+- FIELD_MATCH    an earlier message of the same type matches on ALL selected fields (AND):
+                 sender / receiver bank, reference, UETR, parties, amount, currency, value date.
+                 A selected field the message does not carry means no match.
+- PROTOCOL_FLAG  the sender marked the message {PDE} / {PDM} (possible duplicate).
+
+EXACT_HASH, UETR, TRN_REFERENCE and FINANCIAL_ATTRIBUTES are earlier checks: no longer run,
+but their labels stay so older audit-registry entries still read correctly.
 
 Every database comparison is limited to the configured look-back window around
 the message's own receipt time and never compares a message with itself.
@@ -51,12 +52,12 @@ MATCH_FIELDS: dict[str, str] = {
 DEFAULT_MATCH_FIELDS = ["sender_bic", "receiver_bic", "beneficiary", "amount", "currency", "value_date"]
 
 DEFAULT_RULES = {
-    "exact_hash_enabled": True,
     "field_match_enabled": True,
     "match_fields": list(DEFAULT_MATCH_FIELDS),
     "pde_pdm_enabled": True,
     # Earlier versions checked these one by one (any match = duplicate). Kept so old rule files
-    # load; matching now uses match_fields.
+    # load; matching now uses match_fields. The identical-message check was removed.
+    "exact_hash_enabled": False,
     "trn_reference_enabled": True,
     "uetr_enabled": True,
     "financial_attributes_enabled": True,
@@ -340,30 +341,6 @@ def find_duplicates_in_database(descriptors: dict[str, Any], database_store: Any
 
     try:
         with database_store.engine.connect() as conn:
-            if rules.get("exact_hash_enabled", True):
-                # Storage keeps one row per identical message, so a resubmission shows up as
-                # repeated screening runs of the same message rather than as a second row.
-                if message_id is not None:
-                    runs = conn.execute(text(
-                        f"SELECT event_at FROM {history} WHERE message_id = :self_id AND event_type = 'SCREENING_STARTED' "
-                        f"ORDER BY event_at, history_id"), base).scalars().all()
-                    if len(runs) > 1:
-                        first, last = runs[0], runs[-1]
-                        within = (last - first).total_seconds() <= days * 86400 if first and last else True
-                        if within:
-                            detections.append(_detection(
-                                "EXACT_HASH", "CRITICAL", 100, "Identical message received again",
-                                f"This exact message was submitted {len(runs)} times "
-                                f"(first {_jsonable(first)}, latest {_jsonable(last)}).",
-                                None, occurrences=len(runs),
-                                occurrence_times=[_jsonable(value) for value in runs]))
-                rows = conn.execute(text(
-                    f"SELECT {MATCH_COLUMNS} FROM {messages} m WHERE m.message_hash = :hash AND {window} "
-                    f"ORDER BY m.received_at DESC LIMIT 5"), {**base, "hash": descriptors["message_hash"]}).mappings().all()
-                for row in rows:
-                    add("EXACT_HASH", "CRITICAL", 100, "Identical message content",
-                        f"Byte-for-byte identical to message #{row['message_id']} (SHA-256 {descriptors['message_hash'][:12]}…).", row)
-
             fields = clean_match_fields(rules.get("match_fields"))
             compared, missing = compared_fields(descriptors, fields)
             # Strict AND: a selected field this message does not carry cannot match, so the
@@ -473,7 +450,7 @@ def analyze_duplicate(raw_message: str, database_store: Any = None, rules: dict[
         "policy_action": active_rules.get("policy_action", "FLAG_AND_WARN"),
         "lookback_window_days": _window_days(active_rules),
         "checks": {key: bool(active_rules.get(key, True))
-                   for key in ("exact_hash_enabled", "field_match_enabled", "pde_pdm_enabled")},
+                   for key in ("field_match_enabled", "pde_pdm_enabled")},
         "match_fields": clean_match_fields(active_rules.get("match_fields")),
         "not_compared": compared_fields(descriptors, clean_match_fields(active_rules.get("match_fields")))[1],
         "complete": error is None,
