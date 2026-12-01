@@ -117,6 +117,19 @@ function typeButton(entry) {
 function catLabel(cat) { return cat.title.replace(/^Category\s+/i, ''); }
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+/** Column headings, shown only by the Table design (hidden in the others). */
+function tableHead(className, labels) {
+  const head = document.createElement('div');
+  head.className = className;
+  head.setAttribute('aria-hidden', 'true');
+  for (const text of labels) {
+    const cell = document.createElement('span');
+    cell.textContent = text;
+    head.append(cell);
+  }
+  return head;
+}
+
 function groupTitle(text, detail = '') {
   const title = document.createElement('div');
   title.className = 'cc-type-group-title';
@@ -200,6 +213,7 @@ function renderTypeList() {
     groups = [[null, inCat]];
     $('type-hint').textContent = `${plural(inCat.length, 'message type')} · ${on} screened`;
   }
+  if (groups.some(([, entries]) => entries.length)) root.append(tableHead('cc-typetable-head', ['Type', 'Name', 'Status']));
   for (const [title, entries] of groups) {
     if (!entries.length) continue;
     if (title) {
@@ -315,7 +329,7 @@ function renderEditor() {
   if (item.detect_bic || item.detect_country || item.minimum_score != null) $('editor-bic').closest('details').open = true;
 
   const root = $('field-rows');
-  root.replaceChildren();
+  root.replaceChildren(tableHead('cc-fieldtable-head', ['Screen', entry.family === 'MX' ? 'Element' : 'Tag', 'Field']));
   for (const field of entry.fields) {
     const label = document.createElement('label');
     const input = document.createElement('input');
@@ -525,7 +539,7 @@ async function saveRules() {
 // Look of the rules section: chosen from the "Design" drop-down, remembered in this browser.
 // It changes only the styling (css/rules-designs.css), never the saved configuration.
 const DESIGN_STORE = 'swift_rules_design';
-const RULE_DESIGNS = ['classic', 'ledger', 'split'];   // a removed design falls back to classic
+const RULE_DESIGNS = ['classic', 'ledger', 'split', 'table'];   // a removed design falls back to classic
 function applyRulesDesign(design, remember = true) {
   const value = RULE_DESIGNS.includes(design) ? design : 'classic';
   $('panel-rules').dataset.design = value;

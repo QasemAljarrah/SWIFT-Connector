@@ -212,3 +212,120 @@
 #panel-rules { --rc-ok: color-mix(in srgb, var(--teal) 68%, var(--ink)); }
 [data-theme="dark"] #panel-rules { --rc-ok: color-mix(in srgb, var(--teal) 80%, var(--ink)); }
 #panel-rules .cc-type-state.on { color: var(--rc-ok); }
+
+
+/* ==========================================================================
+   TABLE — data grid: navy header row with white labels, zebra rows,
+   bold first column, roomy rows, no vertical rules.
+   Message types on the left as a table (Type · Name · Status), the fields of
+   the chosen type on the right as a table (Screen · Tag · Field).
+   ========================================================================== */
+.cc-typetable-head, .cc-fieldtable-head { display: none; }
+
+#panel-rules[data-design="table"] {
+  --rt-head: #2c3f5a;
+  --rt-head-text: #f4f6fa;
+  --rt-zebra: color-mix(in srgb, var(--blue) 6%, var(--surface));
+  --rt-row: var(--surface);
+  --rt-line: color-mix(in srgb, var(--line) 70%, transparent);
+}
+[data-theme="dark"] #panel-rules[data-design="table"] {
+  --rt-head: #23344d;
+  --rt-head-text: #eef2f8;
+  --rt-zebra: color-mix(in srgb, var(--blue) 7%, var(--surface));
+}
+#panel-rules[data-design="table"] .cc-rules {
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 18px; min-height: 520px;
+  border: 0; border-radius: 0; background: none; overflow: visible;
+}
+#panel-rules[data-design="table"] .cc-types,
+#panel-rules[data-design="table"] .cc-editor {
+  padding: 0; border: 1px solid var(--rc-rule); border-radius: 10px; background: var(--rt-row); overflow: hidden;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+#panel-rules[data-design="table"] .cc-types { display: flex; flex-direction: column; }
+#panel-rules[data-design="table"] .cc-types-label { margin: 14px 14px 6px; }
+#panel-rules[data-design="table"] .cc-types > .form-select,
+#panel-rules[data-design="table"] .cc-type-search { margin-inline: 14px; width: auto; }
+#panel-rules[data-design="table"] .cc-type-search { margin-top: 8px; }
+#panel-rules[data-design="table"] .cc-type-hint { margin: 8px 14px; }
+#panel-rules[data-design="table"] .cc-type-list { flex: 1; max-height: 620px; overflow-y: auto; padding: 0; gap: 0; border-top: 1px solid var(--rc-rule); }
+
+/* Header rows */
+#panel-rules[data-design="table"] .cc-typetable-head,
+#panel-rules[data-design="table"] .cc-fieldtable-head {
+  display: grid; align-items: center; position: sticky; top: 0; z-index: 1;
+  background: var(--rt-head); color: var(--rt-head-text);
+  font-size: 12.5px; font-weight: 700; letter-spacing: .01em;
+}
+#panel-rules[data-design="table"] .cc-typetable-head { grid-template-columns: 84px minmax(0, 1fr) auto; padding: 13px 16px; gap: 12px; }
+#panel-rules[data-design="table"] .cc-fieldtable-head { grid-template-columns: 64px 110px minmax(0, 1fr); padding: 13px 20px; gap: 12px; }
+#panel-rules[data-design="table"] .cc-fieldtable-head span:first-child { text-align: center; }
+
+/* Group rows inside the type table */
+#panel-rules[data-design="table"] .cc-type-group-title {
+  position: static; margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--rt-line);
+  background: color-mix(in srgb, var(--rt-head) 10%, var(--surface)); color: var(--rc-text);
+  font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+}
+
+/* Message type rows */
+#panel-rules[data-design="table"] .cc-type {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; grid-template-areas: "code title state";
+  align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 16px; min-height: 48px;
+  border: 0; border-bottom: 1px solid var(--rt-line); border-radius: 0; background: var(--rt-row); box-shadow: none; text-align: start;
+}
+#panel-rules[data-design="table"] .cc-type:nth-child(even of .cc-type) { background: var(--rt-zebra); }
+#panel-rules[data-design="table"] .cc-type-head { display: contents; }
+#panel-rules[data-design="table"] .cc-type-code { grid-area: code; font-size: 13px; font-weight: 700; color: var(--rc-text); }
+#panel-rules[data-design="table"] .cc-type-title {
+  display: block; grid-area: title; font-size: 13px; line-height: 1.4; color: var(--rc-text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#panel-rules[data-design="table"] .cc-type-state { grid-area: state; border-radius: 999px; padding: 2px 9px; font-size: 11px; }
+#panel-rules[data-design="table"] .cc-type:hover { background: var(--rc-hover); }
+#panel-rules[data-design="table"] .cc-type.is-on { border-inline-start: 0; }
+#panel-rules[data-design="table"] .cc-type.active {
+  background: var(--rc-on); box-shadow: inset 4px 0 0 var(--rc-accent);
+}
+#panel-rules[data-design="table"] .cc-type.active .cc-type-code,
+#panel-rules[data-design="table"] .cc-type.active .cc-type-title { color: var(--rc-text); }
+
+/* Editor: header strip, then the field table */
+#panel-rules[data-design="table"] .cc-editor-empty { padding: 40px; }
+#panel-rules[data-design="table"] .cc-editor-head { margin: 0; padding: 18px 20px; border-bottom: 1px solid var(--rc-rule); background: var(--rc-surface); }
+#panel-rules[data-design="table"] .cc-editor-head h3 { font-size: 17px; font-weight: 700; color: var(--rc-text); }
+#panel-rules[data-design="table"] .cc-off-banner { margin: 14px 20px 0; border-radius: 8px; }
+#panel-rules[data-design="table"] .cc-pick-head { margin: 0; padding: 12px 20px; }
+#panel-rules[data-design="table"] .cc-pick-head .btn { border-radius: 6px; }
+#panel-rules[data-design="table"] .cc-fieldpick { display: block; margin: 0 20px; border: 1px solid var(--rc-rule); border-radius: 8px; overflow: hidden; }
+#panel-rules[data-design="table"] .cc-fieldpick label {
+  display: grid; grid-template-columns: 64px 110px minmax(0, 1fr); grid-template-areas: "check tag name";
+  align-items: center; gap: 12px; margin: 0; padding: 12px 20px; min-height: 48px;
+  border: 0; border-bottom: 1px solid var(--rt-line); border-radius: 0; background: var(--rt-row); box-shadow: none; cursor: pointer;
+}
+#panel-rules[data-design="table"] .cc-fieldpick label:last-child { border-bottom: 0; }
+#panel-rules[data-design="table"] .cc-fieldpick label:nth-child(even of label) { background: var(--rt-zebra); }
+#panel-rules[data-design="table"] .cc-fieldpick label::before { content: none; }
+#panel-rules[data-design="table"] .cc-fieldpick .form-check-input { grid-area: check; justify-self: center; margin: 0; width: 1.15em; height: 1.15em; }
+#panel-rules[data-design="table"] .cc-fieldpick small { grid-area: tag; font-size: 13px; font-weight: 700; color: var(--rc-text); font-family: var(--ds-font-mono, ui-monospace, monospace); }
+#panel-rules[data-design="table"] .cc-fieldpick strong { grid-area: name; font-size: 13.5px; font-weight: 500; line-height: 1.45; color: var(--rc-text); white-space: normal; }
+#panel-rules[data-design="table"] .cc-fieldpick label:hover { background: var(--rc-hover); }
+#panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked) { background: var(--rc-on); }
+#panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked) small { color: var(--rc-accent); }
+#panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked) strong { font-weight: 650; }
+#panel-rules[data-design="table"] .cc-fieldpick.is-off label { opacity: .6; }
+#panel-rules[data-design="table"] .cc-more { margin: 18px 20px 20px; border-radius: 8px; background: var(--rc-surface); }
+#panel-rules[data-design="table"] .cc-screened, #panel-rules[data-design="table"] .cc-screened-chip { border-radius: 8px; }
+
+@media (max-width: 991.98px) {
+  #panel-rules[data-design="table"] .cc-rules { grid-template-columns: minmax(0, 1fr); }
+  #panel-rules[data-design="table"] .cc-type-list { max-height: 360px; }
+}
+@media (max-width: 575.98px) {
+  #panel-rules[data-design="table"] .cc-fieldtable-head,
+  #panel-rules[data-design="table"] .cc-fieldpick label { grid-template-columns: 40px 84px minmax(0, 1fr); padding-inline: 12px; }
+  #panel-rules[data-design="table"] .cc-fieldpick { margin-inline: 12px; }
+}
+#panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked):nth-child(even of label) { background: color-mix(in srgb, var(--rc-on) 70%, var(--rt-zebra)); }
+#panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked):nth-child(even of label) { background: color-mix(in srgb, var(--blue) 12%, var(--surface)); }
