@@ -20,7 +20,8 @@ async function csrfHeader() {
 
 const $ = id => document.getElementById(id);
 const PAGE_SIZE = 20;
-const state = { config: null, connected: false, query: '', status: '', duplicates: false, offset: 0, lastApiBody: null };
+const state = { config: null, connected: false, query: '', status: '', duplicates: false, offset: 0, lastApiBody: null,
+  items: [], total: 0 };   // items: every result loaded so far (all page layouts render from it)
 
 // ---------- small DOM helpers (textContent only, never innerHTML with data) ----------
 const techView = () => document.documentElement.classList.contains('tech-view');
@@ -759,7 +760,9 @@ async function searchDatabase(append = false) {
   const data = await api(`/api/screening-results?${params}`, {}, 'database');
   updateKpis(data.totals, data.duplicate_total);
   const list = $('db-list');
-  if (!append) list.replaceChildren();
+  if (!append) { list.replaceChildren(); state.items = []; }
+  state.items.push(...data.items);
+  state.total = data.total;
   for (const item of data.items) list.append(resultRow(item));
   if (!list.children.length) {
     list.append(emptyState(state.duplicates ? 'No possible duplicate payments found.'
@@ -771,11 +774,20 @@ async function searchDatabase(append = false) {
   $('db-title').textContent = state.query ? `Results for “${state.query}”` : filterName || 'Recent screening results';
   $('db-count').textContent = `Showing ${Math.min(state.offset, data.total)} of ${data.total}`;
   $('load-more').classList.toggle('d-none', state.offset >= data.total);
+  window.CaseLayouts?.render(append);
 }
 
 // ---------- Result drawer ----------
-function openDrawer() { $('drawer').classList.add('open'); $('drawer').setAttribute('aria-hidden', 'false'); document.body.classList.add('cr-no-scroll'); }
-function closeDrawer() { $('drawer').classList.remove('open'); $('drawer').setAttribute('aria-hidden', 'true'); document.body.classList.remove('cr-no-scroll'); }
+// In the Split view layout the drawer is docked in the page: no overlay, no scroll lock, never closed.
+const drawerDocked = () => $('drawer').classList.contains('is-docked');
+function openDrawer() {
+  $('drawer').classList.add('open'); $('drawer').setAttribute('aria-hidden', 'false');
+  if (!drawerDocked()) document.body.classList.add('cr-no-scroll');
+}
+function closeDrawer() {
+  if (drawerDocked()) return;
+  $('drawer').classList.remove('open'); $('drawer').setAttribute('aria-hidden', 'true'); document.body.classList.remove('cr-no-scroll');
+}
 document.querySelectorAll('[data-close]').forEach(node => node.addEventListener('click', closeDrawer));
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
 
