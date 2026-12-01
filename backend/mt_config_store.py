@@ -13,7 +13,11 @@ from tempfile import NamedTemporaryFile
 from .schemas import MTConfigurationUpdate
 
 
-DEFAULT_MT_CONFIG = {"minimum_score": 85, "types": {"MT103": {"enabled": True, "fields": ["50a:name", "59a:name"]}}}
+from .mx_catalog import mx_default_settings
+
+# New installations: MT103 plus the default (mandatory) MX messages.
+DEFAULT_MT_CONFIG = {"minimum_score": 85, "types": {"MT103": {"enabled": True, "fields": ["50a:name", "59a:name"]},
+                                                     **mx_default_settings()}}
 
 
 def with_summary(config: dict) -> dict:

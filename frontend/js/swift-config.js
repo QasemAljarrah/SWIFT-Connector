@@ -314,7 +314,8 @@ function renderEditor() {
   $('editor-family').textContent = entry.family === 'MX' ? 'MX · ISO 20022' : 'MT · SWIFT FIN';
   $('editor-family').className = `cc-family-pill${entry.family === 'MX' ? ' mx' : ''}`;
   $('editor-title').textContent = `${entry.type} · ${entry.title}`;
-  $('editor-subtitle').textContent = category ? category.title : '';
+  $('editor-subtitle').textContent = [category ? category.title : '',
+    entry.default_version ? `Default MX message · version ${entry.default_version}` : ''].filter(Boolean).join(' · ');
   $('editor-enabled').checked = Boolean(item.enabled);
   $('editor-enabled-label').textContent = item.enabled ? `Screening ${entry.type}` : `Screen ${entry.type}`;
   $('editor-off').hidden = Boolean(item.enabled);
@@ -381,6 +382,24 @@ function toggleField(field, checked) {
   setFields(keys);
 }
 
+// Default MX messages (pacs.003, pacs.008, pacs.009, pacs.010, pain.001, pain.008): turn on the ones
+// that are off, with their recommended fields. Types already screened keep their own choice.
+function applyMxDefaults() {
+  const defaults = rules.catalog.message_types.filter(entry => entry.default_version);
+  const turnedOn = [];
+  for (const entry of defaults) {
+    if (isOn(entry.type)) continue;
+    const item = typeSetting(entry.type);
+    if (!item.fields.length) item.fields = nameFields(entry.type).flatMap(fieldKeys);
+    item.enabled = true;
+    turnedOn.push(entry.type);
+  }
+  afterRulesChange(true);
+  $('rules-msg').textContent = turnedOn.length
+    ? `Turned on ${turnedOn.join(', ')} with the recommended fields. Save to keep it.`
+    : 'All default MX messages are already screened.';
+}
+
 function afterRulesChange(rerenderEditor = false) {
   renderTypeList();
   renderScreenedStrip();
@@ -441,6 +460,7 @@ $('pick-all').addEventListener('click', () => {
   setFields(keys);
 });
 $('pick-none').addEventListener('click', () => setFields([]));
+$('mx-defaults').addEventListener('click', applyMxDefaults);
 function clampScore(value) {
   const number = Math.round(Number(value));
   return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : null;
@@ -469,6 +489,7 @@ function switchFamily(family) {
   // First visit of a family: open the category of the selected message.
   if (rules.category[family] == null) setCategory(categoryOf(rules.selected[family]) ?? 'all', false);
   $('type-search').placeholder = family === 'MX' ? 'Search, e.g. pacs.008 or credit transfer' : 'Search, e.g. 103 or customer transfer';
+  $('mx-defaults').hidden = family !== 'MX';
   renderTypeList();
   renderEditor();
 }

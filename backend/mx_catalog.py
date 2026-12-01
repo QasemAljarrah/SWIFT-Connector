@@ -137,6 +137,50 @@ MX_MESSAGE_DEFS: list[tuple[str, str, int, list[str], dict[str, str], str]] = [
 ROOT_ELEMENT_TO_TYPE = {root: mx for mx, _, _, _, _, root in MX_MESSAGE_DEFS if root}
 
 
+# Default (mandatory) MX messages: screened out of the box on their recommended fields.
+# The version is the one the bank exchanges; any version of the message is screened the same way.
+MX_DEFAULT_TYPES: dict[str, str] = {
+    "pacs.003": "pacs.003.001.12",
+    "pacs.008": "pacs.008.001.14",
+    "pacs.009": "pacs.009.001.13",
+    "pacs.010": "pacs.010.001.06",
+    "pain.001": "pain.001.001.13",
+    "pain.008": "pain.008.001.12",
+}
+
+
+def recommended_fields(mx: str) -> list[str]:
+    """Every party and bank name (and the party address): the "Recommended" set on the settings page."""
+    keys = []
+    for field in mx_message_catalog()[mx]["fields"]:
+        if "name" in field["parts"]:
+            keys += [f"{field['tag']}:{part}" for part in field["parts"] if part in ("name", "address")]
+    return keys
+
+
+def mx_default_settings() -> dict[str, dict]:
+    return {mx: {"enabled": True, "fields": recommended_fields(mx), "detect_bic": False,
+                 "detect_country": False, "minimum_score": None} for mx in MX_DEFAULT_TYPES}
+
+
+def apply_mx_defaults(config: dict) -> tuple[dict, list[str]]:
+    """Turn the default MX messages on in a configuration, keeping every choice already made:
+    a type that is already screened keeps its fields; a type that is off gets the recommended fields."""
+    types = dict(config.get("types") or {})
+    changed = []
+    for mx, default in mx_default_settings().items():
+        current = types.get(mx)
+        if current and current.get("enabled") and (current.get("fields") or current.get("detect_bic")
+                                                   or current.get("detect_country")):
+            continue
+        merged = {**default, **{k: v for k, v in (current or {}).items() if k in ("detect_bic", "detect_country", "minimum_score")}}
+        if current and current.get("fields"):
+            merged["fields"] = current["fields"]
+        types[mx] = merged
+        changed.append(mx)
+    return {**config, "types": types}, changed
+
+
 def _build_entry(mx: str, title: str, category: int, keys: list[str], overrides: dict[str, str]) -> dict:
     fields = []
     for key in dict.fromkeys(keys):
@@ -149,7 +193,10 @@ def _build_entry(mx: str, title: str, category: int, keys: list[str], overrides:
             "parts": parts,
             "path": "/".join(path),
         })
-    return {"type": mx, "title": title, "category": category, "family": MX_FAMILY, "fields": fields}
+    entry = {"type": mx, "title": title, "category": category, "family": MX_FAMILY, "fields": fields}
+    if mx in MX_DEFAULT_TYPES:
+        entry["default_version"] = MX_DEFAULT_TYPES[mx]
+    return entry
 
 
 @lru_cache(maxsize=1)

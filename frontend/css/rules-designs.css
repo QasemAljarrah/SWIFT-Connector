@@ -328,3 +328,4 @@
   #panel-rules[data-design="table"] .cc-fieldpick { margin-inline: 12px; }
 }
 #panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked):nth-child(even of label) { background: color-mix(in srgb, var(--blue) 12%, var(--surface)); }
+.cc-mx-defaults { align-self: center; white-space: nowrap; }
