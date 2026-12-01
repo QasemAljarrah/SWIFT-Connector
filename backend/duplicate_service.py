@@ -78,6 +78,12 @@ def load_duplicate_rules(path: Path | None = None) -> dict[str, Any]:
                 data = json.load(f)
                 if isinstance(data, dict):
                     rules.update({k: v for k, v in data.items() if k in DEFAULT_RULES})
+                    if "field_match_enabled" not in data:
+                        # Rules saved before field matching existed: it is on only if one of the old
+                        # comparison checks (reference, UETR, payment details) was on.
+                        rules["field_match_enabled"] = any(
+                            data.get(key, True) is not False
+                            for key in ("trn_reference_enabled", "uetr_enabled", "financial_attributes_enabled"))
         except Exception as exc:
             logger.warning("Could not load duplicate rules from %s: %s", target, exc)
     rules["match_fields"] = clean_match_fields(rules.get("match_fields"))

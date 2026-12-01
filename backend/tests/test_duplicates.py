@@ -118,3 +118,13 @@ def test_rules_need_a_field_when_matching_is_on():
     with pytest.raises(ValueError, match="at least one field"):
         DuplicateRulesUpdate(field_match_enabled=True, match_fields=[])
     assert DuplicateRulesUpdate(field_match_enabled=False, match_fields=[]).match_fields == []
+
+
+def test_old_rule_files_keep_field_matching_off_when_every_comparison_was_off(tmp_path):
+    import json
+    old = tmp_path / "rules.json"
+    old.write_text(json.dumps({"exact_hash_enabled": True, "trn_reference_enabled": False, "uetr_enabled": False,
+                               "financial_attributes_enabled": False}))
+    assert load_duplicate_rules(old)["field_match_enabled"] is False
+    old.write_text(json.dumps({"trn_reference_enabled": True, "uetr_enabled": False, "financial_attributes_enabled": False}))
+    assert load_duplicate_rules(old)["field_match_enabled"] is True
