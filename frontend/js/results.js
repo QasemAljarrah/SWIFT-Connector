@@ -399,5 +399,6 @@
   }
 
   window.ScreeningResults = { decode, findRecords, getScore, getLabel, humanize, readableFields,
-    renderDetection, alertsFromBody, alertsFromStored, normalizeAlert };
+    renderDetection, alertsFromBody, alertsFromStored, normalizeAlert,
+    scoreBand, listLabel, entityLabel, nameTypeLabel, factList };
 })();

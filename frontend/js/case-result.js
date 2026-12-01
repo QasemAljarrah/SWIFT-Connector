@@ -23,7 +23,8 @@ const PAGE_SIZE = 20;
 const state = { config: null, connected: false, query: '', status: '', duplicates: false, offset: 0, lastApiBody: null,
   items: [], total: 0,     // items: every result loaded so far (all page layouts render from it)
   filters: {},             // filter panel values (case-filters.js), sent as query parameters
-  paging: null };          // Table layout: { page, size, sort, dir } = one server page at a time
+  paging: null,            // Table layout: { page, size, sort, dir } = one server page at a time
+  waiting: false };        // only cases waiting for action (on hold)
 
 // ---------- small DOM helpers (textContent only, never innerHTML with data) ----------
 const techView = () => document.documentElement.classList.contains('tech-view');
@@ -560,6 +561,7 @@ async function searchDatabase(append = false, keepPage = false) {
   } else if (!append) state.offset = 0;
   const params = new URLSearchParams({ q: state.query, status: state.status, limit: paging ? paging.size : PAGE_SIZE, offset: state.offset });
   if (paging?.sort) { params.set('sort', paging.sort); params.set('dir', paging.dir || 'desc'); }
+  if (state.waiting) params.set('waiting', 'true');
   for (const [key, value] of Object.entries(state.filters || {})) if (String(value).trim()) params.set(key, value);
   if (state.duplicates) params.set('duplicates', 'true');
   const data = await api(`/api/screening-results?${params}`, {}, 'database');
@@ -650,10 +652,8 @@ function renderDrawer({ result, message, detections, history }) {
   body.append(h('h3', 'cr-subhead', 'Duplicate payment check'));
   body.append(duplicatePanel(message?.message_id ?? result.message_id, details.duplicate_check));
 
-  body.append(h('h3', 'cr-subhead', 'Detection · alerts listed one by one'));
-  const list = h('div', 'cr-detections alert-view');
-  window.ScreeningResults.renderDetection(list, detectionOptions(result, detections));
-  body.append(list);
+  body.append(h('h3', 'cr-subhead', `Alerts · ${detections.length}`));
+  body.append(alertsTable(detections, request.name || detections[0]?.original_value || ''));
   if (message?.raw_message) renderCounterpartyBic(body, message.raw_message, message);
 
   if (message) {
@@ -681,6 +681,104 @@ function renderDrawer({ result, message, detections, history }) {
   body.append(tech(h('h3', 'cr-subhead', 'Technical details')));
   body.append(jsonBlock('Request sent', request), jsonBlock('API response', details.response ?? null));
   if (message?.raw_message) body.append(jsonBlock('Original SWIFT message', message.raw_message, false));
+}
+
+// ---------- Alerts of a case: a table; an alert opens its details under its own row ----------
+const ALERT_TIPS = {
+  critical: 'Very close to a listed name. Compare date of birth, nationality and address with the customer before deciding.',
+  high: 'Close to a listed name. Check the identifying details below against what you know about the customer.',
+  medium: 'Partly similar to a listed name. Often a false positive: confirm with one identifying detail.',
+  none: 'The screening engine gave no score for this alert.',
+};
+
+function alertsTable(detections, screenedValue) {
+  const SR = window.ScreeningResults;
+  const wrap = h('div', 'cx-alerts');
+  if (!detections.length) {
+    wrap.append(emptyState('No alerts: this value was not found on any watch list.', 'clear'));
+    return wrap;
+  }
+  const alerts = SR.alertsFromStored(detections).map((alert, index) => ({ alert, detection: detections[index] }))
+    .sort((a, b) => (b.alert.score ?? -1) - (a.alert.score ?? -1));
+  const table = h('table', 'cx-alert-table');
+  table.append(h('caption', 'visually-hidden', 'Alerts of this case. Select an alert to see its details under it.'));
+  const head = h('thead');
+  const headRow = h('tr');
+  for (const [label, cls] of [['', 'cx-col-expand'], ['#', 'num'], ['Score', ''], ['Matched name', ''], ['Watch list', ''],
+    ['Entry', ''], ['Name type', ''], ['Field', '']]) {
+    const th = h('th', cls, label);
+    th.scope = 'col';
+    headRow.append(th);
+  }
+  head.append(headRow);
+  const body = h('tbody');
+  alerts.forEach(({ alert, detection }, index) => {
+    const band = SR.scoreBand(alert.score);
+    const row = h('tr', `cx-alert-row band-${band.key}`);
+    const toggleCell = h('td', 'cx-col-expand');
+    const toggle = h('button', 'cx-expand-btn');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', `Show the details of alert ${index + 1}: ${alert.name}`);
+    toggle.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+    toggleCell.append(toggle);
+    const score = h('td');
+    score.append(scoreMeter(alert.score), h('small', `cx-band band-${band.key}`, band.label));
+    const field = detection?.field_tag && detection.field_tag !== 'UNMAPPED' ? `:${detection.field_tag}:` : '—';
+    row.append(toggleCell, h('td', 'num', String(index + 1)), score, h('td', 'cx-alert-name', alert.name),
+      h('td', '', SR.listLabel(alert.list) || '—'), h('td', 'cx-mono', alert.entry || '—'),
+      h('td', '', SR.nameTypeLabel(alert.nameType) || '—'), h('td', 'cx-mono', field));
+    const open = () => {
+      const wasOpen = toggle.getAttribute('aria-expanded') === 'true';
+      body.querySelectorAll('.cx-alert-detail').forEach(node => node.remove());
+      body.querySelectorAll('.cx-alert-row').forEach(other => {
+        other.classList.remove('is-open');
+        other.querySelector('.cx-expand-btn').setAttribute('aria-expanded', 'false');
+      });
+      if (wasOpen) return;
+      row.classList.add('is-open');
+      toggle.setAttribute('aria-expanded', 'true');
+      const detail = h('tr', 'cx-alert-detail');
+      const cell = h('td');
+      cell.colSpan = row.children.length;
+      cell.append(alertDetail(alert, detection, screenedValue, band, field));
+      detail.append(cell);
+      row.after(detail);
+    };
+    toggle.addEventListener('click', event => { event.stopPropagation(); open(); });
+    row.addEventListener('click', open);
+    body.append(row);
+  });
+  table.append(head, body);
+  wrap.append(table);
+  return wrap;
+}
+
+/** The friendly view of one alert: what was screened, what it matched, how close, and who is listed. */
+function alertDetail(alert, detection, screenedValue, band, field) {
+  const SR = window.ScreeningResults;
+  const card = h('div', `cx-alert-card band-${band.key}`);
+  const compare = h('div', 'cx-compare');
+  const ours = h('div', 'cx-compare-side');
+  ours.append(h('span', 'cx-compare-label', `In the payment${field !== '—' ? ` · field ${field}` : ''}`),
+    h('strong', 'cx-compare-value', screenedValue || detection?.original_value || '—'));
+  const meter = h('div', 'cx-compare-score');
+  meter.append(scoreRing(alert.score, 'md'), h('span', `cx-band band-${band.key}`, band.label));
+  const theirs = h('div', 'cx-compare-side');
+  theirs.append(h('span', 'cx-compare-label', `On the watch list${alert.list ? ` · ${SR.listLabel(alert.list)}` : ''}`),
+    h('strong', 'cx-compare-value', alert.name || '—'));
+  compare.append(ours, meter, theirs);
+  const tip = h('p', 'cx-alert-tip', ALERT_TIPS[band.key] || ALERT_TIPS.none);
+  const about = h('section', 'cx-alert-about');
+  about.append(h('h4', '', 'About the listed entry'), SR.factList(alert));
+  card.append(compare, tip, about);
+  const raw = tech(h('details', 'cx-alert-raw'));
+  raw.append(h('summary', '', 'Technical details (raw alert)'));
+  const pre = h('pre', 'response-output');
+  pre.textContent = JSON.stringify(detection?.matching_evidence ?? alert.raw ?? {}, null, 2);
+  raw.append(pre);
+  card.append(raw);
+  return card;
 }
 
 // ---------- Search orchestration ----------
@@ -754,3 +852,21 @@ if (caseLogoutBtn) {
   await runSearch();
 })();
 
+
+// Summary strip (the metric cards): shown or hidden from the button at the top right; remembered.
+(() => {
+  const toggle = document.getElementById('cx-summary-toggle');
+  const strip = document.getElementById('kpi-row');
+  if (!toggle || !strip) return;
+  const apply = shown => {
+    strip.hidden = !shown;
+    toggle.setAttribute('aria-expanded', String(shown));
+    toggle.querySelector('span').textContent = shown ? 'Hide summary' : 'Show summary';
+  };
+  apply(localStorage.getItem('swift_cr_summary') !== 'hidden');
+  toggle.addEventListener('click', () => {
+    const shown = strip.hidden;
+    localStorage.setItem('swift_cr_summary', shown ? 'shown' : 'hidden');
+    apply(shown);
+  });
+})();

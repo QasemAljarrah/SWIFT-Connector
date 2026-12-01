@@ -854,7 +854,8 @@ class DatabaseStore:
 
     def search_results(self, query: str = "", status: str = "", limit: int = 25, offset: int = 0,
                        duplicates_only: bool = False, filters: dict[str, Any] | None = None,
-                       sort: str | None = None, direction: str | None = None) -> dict[str, Any]:
+                       sort: str | None = None, direction: str | None = None,
+                       message_ids: list[int] | None = None) -> dict[str, Any]:
         """Search stored screening results by case/reference/UETR/IDs or any text in the stored request/response."""
         engine = self._ready()
         m = self._qualified("swift_messages")
@@ -865,8 +866,19 @@ class DatabaseStore:
                  "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR CAST(r.screening_details AS TEXT) ILIKE :like)"]
         params: dict[str, Any] = {"q": query, "like": f"%{query}%", "limit": limit, "offset": offset}
         from .case_filters import order_by
+        if message_ids is not None:       # "waiting for action": only these messages
+            if message_ids:
+                where.append("r.message_id = ANY(:message_ids)")
+                params["message_ids"] = [int(i) for i in message_ids]
+            else:
+                where.append("FALSE")
         if filters:                       # already cleaned by case_filters.clean_filters
-            from .case_filters import sql_conditions
+            from .case_filters import FilterError, OPTIONAL_COLUMNS, sql_conditions
+            for key in filters:
+                column = OPTIONAL_COLUMNS.get(key)
+                if column and not self._has("swift_messages", column):
+                    raise FilterError(f"This database has no {column} column yet, so this filter cannot be used. "
+                                      "Run the database update (sql/migrations) first.")
             conditions, filter_params = sql_conditions(filters, self._qualified("screening_detections"))
             where.extend(conditions)
             params.update(filter_params)

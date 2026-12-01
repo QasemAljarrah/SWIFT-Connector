@@ -26,7 +26,32 @@ FIELDS: dict[str, tuple[str, str, Any]] = {
     "date_from": ("Screened from", "date", None),
     "date_to": ("Screened until", "date", None),
     "duplicate": ("Possible duplicate", "choice", {"yes": "Yes", "no": "No"}),
+    # Message fields
+    "message_family": ("Format", "choice", {"MT": "MT (FIN)", "MX": "MX (ISO 20022)"}),
+    "related_reference": ("Related reference", "text", None),
+    "currency": ("Currency", "text", None),
+    "amount_min": ("Amount from", "money", None),
+    "amount_max": ("Amount up to", "money", None),
+    "value_date_from": ("Value date from", "date", None),
+    "value_date_to": ("Value date until", "date", None),
+    "message_text": ("Message text contains", "text", None),
 }
+
+# How the filter panel groups the fields.
+GROUPS = {"case": "Case", "message": "Message", "alerts": "Alerts", "dates": "Dates and amounts"}
+FIELD_GROUP = {
+    "screened_name": "case", "case_reference": "case", "duplicate": "case",
+    "reference": "message", "related_reference": "message", "uetr": "message", "message_type": "message",
+    "message_family": "message", "direction": "message", "sender_bic": "message", "receiver_bic": "message",
+    "currency": "message", "message_text": "message",
+    "matched_name": "alerts", "watchlist": "alerts", "score_min": "alerts", "score_max": "alerts", "matches_min": "alerts",
+    "date_from": "dates", "date_to": "dates", "value_date_from": "dates", "value_date_to": "dates",
+    "amount_min": "dates", "amount_max": "dates",
+}
+# Filters on columns added by database migrations (older databases may not have them yet).
+OPTIONAL_COLUMNS = {"message_family": "message_family", "related_reference": "related_reference",
+                    "currency": "currency", "amount_min": "amount", "amount_max": "amount",
+                    "value_date_from": "value_date", "value_date_to": "value_date"}
 # Sortable table columns: id -> SQL expression (whitelisted; the browser only sends the id).
 SORT_COLUMNS: dict[str, str] = {
     "screened_at": "r.screened_at", "score": "r.maximum_score", "matches": "r.total_detections",
@@ -58,7 +83,7 @@ def case_status(screening_status: str | None, decision_event: str | None, on_hol
     if status == "ERROR":
         return "FAILED"
     return "CLEAR"
-PAGE_SIZES = (10, 20)
+PAGE_SIZES = (10, 20, 50)
 
 
 def order_by(sort: str | None, direction: str | None) -> str:
@@ -80,7 +105,8 @@ def clean_table_prefs(raw: Any) -> dict[str, Any]:
             "page_size": size if size in PAGE_SIZES else PAGE_SIZES[0]}
 
 
-DEFAULT_FIELDS = ["screened_name", "matched_name", "sender_bic", "receiver_bic", "date_from", "date_to", "score_min"]
+DEFAULT_FIELDS = ["screened_name", "reference", "matched_name", "sender_bic", "receiver_bic", "currency",
+                  "amount_min", "date_from", "date_to"]
 MAX_TEXT = 100
 
 
@@ -90,7 +116,7 @@ class FilterError(ValueError):
 
 def catalog() -> list[dict[str, Any]]:
     """The fields the page can offer, in display order."""
-    return [{"id": key, "label": label, "kind": kind,
+    return [{"id": key, "label": label, "kind": kind, "group": FIELD_GROUP.get(key, "case"),
              **({"options": [{"value": v, "label": l} for v, l in extra.items()]} if kind == "choice" else {})}
             for key, (label, kind, extra) in FIELDS.items()]
 
@@ -121,6 +147,14 @@ def clean_filters(raw: dict[str, Any]) -> dict[str, Any]:
             if not bic:
                 raise FilterError(f"{label}: enter letters or digits of a BIC.")
             clean[key] = bic[:11]
+        elif kind == "money":
+            try:
+                number = float(text_value.replace(",", ""))
+            except ValueError:
+                raise FilterError(f"{label}: enter an amount, e.g. 10000.") from None
+            if number < 0:
+                raise FilterError(f"{label}: enter 0 or more.")
+            clean[key] = number
         elif kind in ("number", "count"):
             try:
                 number = float(text_value)
@@ -144,6 +178,10 @@ def clean_filters(raw: dict[str, Any]) -> dict[str, Any]:
         raise FilterError("Score from is higher than Score up to.")
     if "date_from" in clean and "date_to" in clean and clean["date_from"] > clean["date_to"]:
         raise FilterError("Screened from is after Screened until.")
+    if "amount_min" in clean and "amount_max" in clean and clean["amount_min"] > clean["amount_max"]:
+        raise FilterError("Amount from is higher than Amount up to.")
+    if "value_date_from" in clean and "value_date_to" in clean and clean["value_date_from"] > clean["value_date_to"]:
+        raise FilterError("Value date from is after Value date until.")
     return clean
 
 
@@ -193,6 +231,28 @@ def sql_conditions(filters: dict[str, Any], detections_table: str) -> tuple[list
         elif key == "date_to":
             conditions.append("r.screened_at < CAST(:f_date_to AS date) + interval '1 day'")
             params["f_date_to"] = filters[key]
+        elif key == "related_reference":
+            like(key, "m.related_reference")
+        elif key == "message_text":
+            like(key, "m.raw_message")
+        elif key == "currency":
+            conditions.append("upper(m.currency) = :f_currency")
+            params["f_currency"] = str(filters[key]).upper()
+        elif key == "message_family":
+            conditions.append("m.message_family = :f_message_family")
+            params["f_message_family"] = filters[key]
+        elif key == "amount_min":
+            conditions.append("m.amount >= :f_amount_min")
+            params["f_amount_min"] = filters[key]
+        elif key == "amount_max":
+            conditions.append("m.amount <= :f_amount_max")
+            params["f_amount_max"] = filters[key]
+        elif key == "value_date_from":
+            conditions.append("m.value_date >= CAST(:f_value_date_from AS date)")
+            params["f_value_date_from"] = filters[key]
+        elif key == "value_date_to":
+            conditions.append("m.value_date <= CAST(:f_value_date_to AS date)")
+            params["f_value_date_to"] = filters[key]
         elif key == "duplicate":
             flag = "COALESCE(r.screening_details->'duplicate_check'->>'is_duplicate','false') = 'true'"
             conditions.append(flag if filters[key] == "yes" else f"NOT ({flag})")

@@ -110,6 +110,7 @@
   // ── Rendering ─────────────────────────────────────────────────────────────
   function render() {
     closeCase();
+    document.querySelector('#db-section .cx-panel-head .cx-table-tools')?.remove();
     view.hidden = false;
     view.replaceChildren();
     if (!items().length) {
@@ -188,6 +189,7 @@
   let tablePrefs = { columns: [...DEFAULT_COLUMNS], page_size: 10 };
   let tablePrefsLoaded = false;
   let openCaseId = null;
+  let bottomTools = null;
 
   async function loadTablePrefs() {
     if (tablePrefsLoaded) return;
@@ -238,9 +240,10 @@
       button.addEventListener('click', () => goToPage(target));
       return button;
     };
-    buttons.append(make('«', 'First page', 0, page === 0), make('‹ Previous', 'Previous page', page - 1, page === 0),
-      h('span', 'cx-pager-page ds-num', `Page ${page + 1} of ${pages}`),
-      make('Next ›', 'Next page', page + 1, page >= pages - 1), make('»', 'Last page', pages - 1, page >= pages - 1));
+    const where = h('span', 'cx-pager-page ds-num', `${page + 1} / ${pages}`);
+    where.setAttribute('aria-label', `Page ${page + 1} of ${pages}`);
+    buttons.append(make('«', 'First page', 0, page === 0), make('‹', 'Previous page', page - 1, page === 0), where,
+      make('›', 'Next page', page + 1, page >= pages - 1), make('»', 'Last page', pages - 1, page >= pages - 1));
     nav.append(buttons);
     return nav;
   }
@@ -249,9 +252,9 @@
     const tools = h('div', 'cx-table-tools');
     // Rows per page
     const sizeLabel = h('label', 'cx-tool');
-    sizeLabel.append(h('span', '', 'Rows per page'));
+    sizeLabel.append(h('span', '', 'Rows'));
     const size = h('select', 'form-select form-select-sm');
-    for (const value of [10, 20]) size.add(new Option(String(value), String(value)));
+    for (const value of [10, 20, 50]) size.add(new Option(String(value), String(value)));
     size.value = String(state.paging.size);
     size.addEventListener('change', () => {
       tablePrefs.page_size = Number(size.value);
@@ -293,13 +296,15 @@
     list.append(reset);
     menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; summary.focus(); } });
     menu.append(summary, list);
-    tools.append(sizeLabel, menu, pager('top'));
+    tools.append(menu);
+    bottomTools = sizeLabel;               // shown at the bottom left with the pager
     return tools;
   }
 
   function renderTable() {
     const columns = tablePrefs.columns.filter(id => TABLE_COLUMNS[id]);
-    view.append(tableTools());
+    // The Columns menu sits in the panel heading, next to the result count.
+    document.querySelector('#db-section .cx-panel-head')?.append(tableTools());
     const wrap = h('div', 'cx-table-wrap');
     const table = h('table', 'cx-table');
     table.tabIndex = -1;
@@ -356,7 +361,9 @@
     }
     table.append(head, body);
     wrap.append(table);
-    view.append(wrap, pager('bottom'));
+    const foot = h('div', 'cx-table-foot');
+    foot.append(bottomTools, pager('bottom'));
+    view.append(wrap, foot);
   }
 
   // Opens one case under its row (the case details are docked there); closes any other.
@@ -386,7 +393,13 @@
     dockDrawer(true);
     box.append(drawer);
     openResult(item.result_id);
-    detailRow.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // Take the user straight to the case: its row at the top, the details right under it.
+    const title = bar.querySelector('strong');
+    title.tabIndex = -1;
+    requestAnimationFrame(() => {
+      row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      title.focus({ preventScroll: true });
+    });
   }
 
   // A held case: a person releases or blocks it here, unless BankBI decides it.

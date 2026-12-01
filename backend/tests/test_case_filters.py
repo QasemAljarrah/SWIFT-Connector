@@ -98,3 +98,26 @@ def test_saved_tables_with_the_two_old_status_columns_get_the_new_one(tmp_path):
     prefs = UserPreferences(tmp_path / "prefs.json")
     saved = prefs.set("ana", "case-table", {"columns": ["status", "case_state", "score"], "page_size": 20})
     assert saved["columns"] == ["case_status", "score"]
+
+
+def test_message_filters_amounts_and_formats():
+    clean = cf.clean_filters({"amount_min": "10,000", "amount_max": "50000", "currency": "eur", "message_family": "MX",
+                              "message_text": "INVOICE 77", "value_date_from": "2026-12-01"})
+    assert clean["amount_min"] == 10000.0 and clean["currency"] == "eur"
+    conditions, params = cf.sql_conditions(clean, "d")
+    assert "m.amount >= :f_amount_min" in conditions and "upper(m.currency) = :f_currency" in conditions
+    assert params["f_currency"] == "EUR" and params["f_message_family"] == "MX"
+    assert params["f_message_text"] == "%INVOICE 77%"
+    with pytest.raises(cf.FilterError, match="enter an amount"):
+        cf.clean_filters({"amount_min": "lots"})
+    with pytest.raises(cf.FilterError, match="Amount from is higher"):
+        cf.clean_filters({"amount_min": "9", "amount_max": "1"})
+    with pytest.raises(cf.FilterError, match="choose one of"):
+        cf.clean_filters({"message_family": "SWIFT"})
+
+
+def test_every_field_has_a_group_and_50_rows_are_allowed(tmp_path):
+    assert all(field["group"] in cf.GROUPS for field in cf.catalog())
+    assert "watchlist" not in cf.DEFAULT_FIELDS
+    prefs = UserPreferences(tmp_path / "prefs.json")
+    assert prefs.set("ana", "case-table", {"columns": ["score"], "page_size": 50})["page_size"] == 50

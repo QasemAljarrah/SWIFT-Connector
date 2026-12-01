@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Case results - SWIFT Screening Connector</title>
-<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=6" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=16" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=6" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=19" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
@@ -88,12 +88,12 @@
 </div></nav>
 <main id="main" tabindex="-1" class="container dashboard-shell cr-shell cx-v2">
 
-<header class="cx-hero">
-  <div class="cx-hero-text">
-    <p class="eyebrow mb-1">Case results</p>
-    <h1 class="mb-1">Screening results</h1>
-    <p class="cx-lede mb-0">Every screened payment in one place: sanctions matches, possible duplicates and anything waiting for a decision.</p>
-  </div>
+<header class="cx-hero cx-hero-compact">
+  <p class="eyebrow mb-0">Case results</p>
+  <button type="button" class="btn btn-outline-secondary btn-sm cx-summary-toggle" id="cx-summary-toggle" aria-controls="kpi-row" aria-expanded="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+    <span>Hide summary</span>
+  </button>
 </header>
 
 <section class="cx-kpis" id="kpi-row" role="group" aria-label="Filter results">
@@ -173,4 +173,4 @@
     <div class="cr-drawer-body" id="drawer-body"></div>
   </div>
 </aside>
-<script src="/static/js/results.js?v=20261201"></script><script src="/static/js/case-result.js?v=20261201-v8"></script><script src="/static/js/case-filters.js?v=1"></script><script src="/static/js/case-layouts.js?v=4"></script><script src="/static/js/workspace.js?v=20"></script></body></html>
+<script src="/static/js/results.js?v=20261201b"></script><script src="/static/js/case-result.js?v=20261201-v9"></script><script src="/static/js/case-filters.js?v=3"></script><script src="/static/js/case-layouts.js?v=6"></script><script src="/static/js/workspace.js?v=20"></script></body></html>

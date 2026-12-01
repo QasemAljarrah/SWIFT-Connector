@@ -1523,7 +1523,8 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     @app.get("/api/screening-results/filters")
     async def screening_result_filters():
         """The filter fields the Case results page can offer (users choose which ones they show)."""
-        return {"fields": case_filters.catalog(), "default_fields": case_filters.DEFAULT_FIELDS}
+        return {"fields": case_filters.catalog(), "default_fields": case_filters.DEFAULT_FIELDS,
+                "groups": case_filters.GROUPS}
 
     @app.get("/api/screening-results")
     async def search_screening_results(request: Request,
@@ -1533,7 +1534,8 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                                        offset: int = Query(default=0, ge=0),
                                        duplicates: bool = Query(default=False),
                                        sort: str = Query(default="", max_length=30),
-                                       dir: str = Query(default="desc", pattern=r"^(asc|desc)$")):
+                                       dir: str = Query(default="desc", pattern=r"^(asc|desc)$"),
+                                       waiting: bool = Query(default=False)):
         if sort and sort not in case_filters.SORT_COLUMNS:
             raise HTTPException(422, "This column cannot be sorted.")
         try:
@@ -1545,8 +1547,13 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             extra = {"filters": filters} if filters else {}     # stores without filter support still work
             if sort:
                 extra.update(sort=sort, direction=dir)
+            if waiting:                                         # only cases waiting for a decision (on hold)
+                extra["message_ids"] = [int(record["message_id"]) for record in history_tracker.pending_reviews()
+                                        if str(record.get("message_id") or "").isdigit()]
             data = app.state.database.search_results(query=q, status=status, limit=limit, offset=offset,
                                                      duplicates_only=duplicates, **extra)
+        except case_filters.FilterError as exc:
+            raise HTTPException(422, str(exc)) from exc
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
         add_case_status(data.get("items") or [])
