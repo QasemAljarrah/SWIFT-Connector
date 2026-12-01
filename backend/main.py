@@ -26,6 +26,7 @@ from .config import (APP_CONFIG_PATH, CONNECTION_CONFIG_PATH as INTEGRATION_CONF
 from . import db_engines
 from .country_service import CountryDetectionService
 from .user_preferences import UserPreferences
+from . import case_filters
 from . import oracle_export
 from .bankbi_decisions import BankBIDecisions
 from . import risk_country_sync
@@ -1504,15 +1505,26 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             raise HTTPException(404, "Stored SWIFT message not found")
         return analyze_duplicate(stored["raw_message"], app.state.database, message_id=message_id)
 
+    @app.get("/api/screening-results/filters")
+    async def screening_result_filters():
+        """The filter fields the Case results page can offer (users choose which ones they show)."""
+        return {"fields": case_filters.catalog(), "default_fields": case_filters.DEFAULT_FIELDS}
+
     @app.get("/api/screening-results")
-    async def search_screening_results(q: str = Query(default="", max_length=256),
+    async def search_screening_results(request: Request,
+                                       q: str = Query(default="", max_length=256),
                                        status: str = Query(default="", pattern=r"^(|HIT|CLEAR|ERROR|hit|clear|error)$"),
                                        limit: int = Query(default=25, ge=1, le=100),
                                        offset: int = Query(default=0, ge=0),
                                        duplicates: bool = Query(default=False)):
         try:
+            filters = case_filters.clean_filters(
+                {key: value for key, value in request.query_params.items() if key in case_filters.FIELDS})
+        except case_filters.FilterError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        try:
             return app.state.database.search_results(query=q, status=status, limit=limit, offset=offset,
-                                                     duplicates_only=duplicates)
+                                                     duplicates_only=duplicates, filters=filters)
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
 

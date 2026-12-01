@@ -21,7 +21,8 @@ async function csrfHeader() {
 const $ = id => document.getElementById(id);
 const PAGE_SIZE = 20;
 const state = { config: null, connected: false, query: '', status: '', duplicates: false, offset: 0, lastApiBody: null,
-  items: [], total: 0 };   // items: every result loaded so far (all page layouts render from it)
+  items: [], total: 0,     // items: every result loaded so far (all page layouts render from it)
+  filters: {} };           // filter panel values (case-filters.js), sent as query parameters
 
 // ---------- small DOM helpers (textContent only, never innerHTML with data) ----------
 const techView = () => document.documentElement.classList.contains('tech-view');
@@ -756,6 +757,7 @@ async function loadSftpReviewQueue() {
 async function searchDatabase(append = false) {
   if (!append) state.offset = 0;
   const params = new URLSearchParams({ q: state.query, status: state.status, limit: PAGE_SIZE, offset: state.offset });
+  for (const [key, value] of Object.entries(state.filters || {})) if (String(value).trim()) params.set(key, value);
   if (state.duplicates) params.set('duplicates', 'true');
   const data = await api(`/api/screening-results?${params}`, {}, 'database');
   updateKpis(data.totals, data.duplicate_total);
@@ -919,38 +921,16 @@ $('case-clear').addEventListener('click', () => {
 $('load-more').addEventListener('click', () => { searchDatabase(true).catch(error => showMessage(error.message)); });
 $('detection-sort').addEventListener('change', event => { if (state.lastApiBody !== null) renderApiDetections(event.target.value); });
 
-// ---------- Connection ----------
-async function authenticate(force = false) {
-  const button = $('connection-button');
-  const status = $('connection-status');
-  const dot = $('connection-dot');
-  button.disabled = true;
-  status.textContent = 'Connecting to database…';
-  dot.className = 'connection-dot';
+// ---------- Database check (no status box on the page: a failed search shows the error) ----------
+async function authenticate() {
   try {
     const db = await api('/api/database/status');
-    if (!db.connected) {
-      state.connected = false;
-      status.textContent = 'PostgreSQL disconnected';
-      dot.className = 'connection-dot offline';
-      $('connection-detail').textContent = db.error || 'Could not connect to PostgreSQL. Check config/app_config.json.';
-      return false;
-    }
-    state.connected = true;
-    status.textContent = 'PostgreSQL connected';
-    dot.className = 'connection-dot online';
-    $('connection-detail').textContent = `${db.database} on ${db.host}:${db.port}`;
-    return true;
-  } catch (error) {
+    state.connected = Boolean(db.connected);
+  } catch (_) {
     state.connected = false;
-    status.textContent = 'Database disconnected';
-    dot.className = 'connection-dot offline';
-    $('connection-detail').textContent = error.message;
-    return false;
-  } finally { button.disabled = false; }
+  }
+  return state.connected;
 }
-
-$('connection-button').addEventListener('click', async () => { if (await authenticate(true)) runSearch(); });
 
 const caseLogoutBtn = $('case-logout');
 if (caseLogoutBtn) {
@@ -971,8 +951,3 @@ if (caseLogoutBtn) {
   await Promise.all([loadSftpReviewQueue(), runSearch()]);
 })();
 
-// Design style picker in the page header (the same setting as the sidebar).
-document.addEventListener('DOMContentLoaded', () => {
-  const slot = document.getElementById('cx-design-slot');
-  if (slot && window.SwiftUI?.designControl) slot.append(window.SwiftUI.designControl('Design style'));
-});

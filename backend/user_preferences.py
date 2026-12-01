@@ -39,8 +39,16 @@ def clean_control_center(raw: Any) -> dict[str, Any]:
     }
 
 
+def clean_case_filters(raw: Any) -> dict[str, Any]:
+    """Which Case results filter fields a user shows, in their order."""
+    from .case_filters import clean_field_list
+    raw = raw if isinstance(raw, dict) else {}
+    return {"fields": clean_field_list(raw.get("fields"))}
+
+
 CLEANERS: dict[str, tuple[Callable[[Any], dict[str, Any]], dict[str, Any]]] = {
     "control-center": (clean_control_center, CONTROL_CENTER_DEFAULT),
+    "case-filters": (clean_case_filters, {"fields": None}),
 }
 
 

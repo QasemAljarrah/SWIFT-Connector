@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Case results - SWIFT Screening Connector</title>
-<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=5" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=11" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=5" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=12" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
@@ -94,14 +94,6 @@
     <h1 class="mb-1">Screening results</h1>
     <p class="cx-lede mb-0">Every screened payment in one place: sanctions matches, possible duplicates and anything waiting for a decision.</p>
   </div>
-  <div class="cx-hero-tools">
-    <div id="cx-design-slot"></div>
-  <div class="cx-conn" id="connection-box" data-tech>
-    <span class="connection-dot" id="connection-dot"></span>
-    <div class="cx-conn-text"><strong id="connection-status">Connecting…</strong><span id="connection-detail"></span></div>
-    <button id="connection-button" class="btn btn-outline-secondary btn-sm" type="button">Reconnect</button>
-  </div>
-  </div>
 </header>
 
 <section class="cx-kpis" id="kpi-row" role="group" aria-label="Filter results">
@@ -145,6 +137,7 @@
     <button id="case-button" class="btn btn-primary" type="submit">Search</button>
   </form>
   <div id="case-message" class="alert d-none mt-3 mb-0" role="status"></div>
+  <div id="cx-filter-slot"></div>
   <div id="cx-layout-slot"></div>
 </section>
 
@@ -199,4 +192,4 @@
     <div class="cr-drawer-body" id="drawer-body"></div>
   </div>
 </aside>
-<script src="/static/js/results.js?v=20261201"></script><script src="/static/js/case-result.js?v=20261201-v4"></script><script src="/static/js/case-layouts.js?v=1"></script><script src="/static/js/workspace.js?v=20"></script></body></html>
+<script src="/static/js/results.js?v=20261201"></script><script src="/static/js/case-result.js?v=20261201-v6"></script><script src="/static/js/case-filters.js?v=1"></script><script src="/static/js/case-layouts.js?v=1"></script><script src="/static/js/workspace.js?v=20"></script></body></html>

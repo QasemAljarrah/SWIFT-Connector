@@ -1,0 +1,146 @@
+"""Filters for the Case results search, and the per-user choice of which filters are shown.
+
+Every filter is whitelisted here and turned into a parameterised SQL condition: the
+browser never sends SQL or column names, only a field id and a value.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+# id: (label, kind, extra). kinds: text, bic, number (0-100), count, date, choice
+FIELDS: dict[str, tuple[str, str, Any]] = {
+    "screened_name": ("Screened name", "text", None),
+    "matched_name": ("Matched name (alert)", "text", None),
+    "watchlist": ("Watchlist (alert)", "text", None),
+    "reference": ("Payment reference", "text", None),
+    "case_reference": ("Case / screening reference", "text", None),
+    "uetr": ("UETR", "text", None),
+    "message_type": ("Message type", "text", None),
+    "direction": ("Direction", "choice", {"INBOUND": "Inbound (to SWIFT)", "OUTBOUND": "Outbound (from SWIFT)"}),
+    "sender_bic": ("Sender bank (BIC)", "bic", None),
+    "receiver_bic": ("Receiver bank (BIC)", "bic", None),
+    "score_min": ("Score from", "number", None),
+    "score_max": ("Score up to", "number", None),
+    "matches_min": ("At least N matches", "count", None),
+    "date_from": ("Screened from", "date", None),
+    "date_to": ("Screened until", "date", None),
+    "duplicate": ("Possible duplicate", "choice", {"yes": "Yes", "no": "No"}),
+}
+DEFAULT_FIELDS = ["screened_name", "matched_name", "sender_bic", "receiver_bic", "date_from", "date_to", "score_min"]
+MAX_TEXT = 100
+
+
+class FilterError(ValueError):
+    """A filter value that cannot be used; the message is shown to the user."""
+
+
+def catalog() -> list[dict[str, Any]]:
+    """The fields the page can offer, in display order."""
+    return [{"id": key, "label": label, "kind": kind,
+             **({"options": [{"value": v, "label": l} for v, l in extra.items()]} if kind == "choice" else {})}
+            for key, (label, kind, extra) in FIELDS.items()]
+
+
+def clean_field_list(fields: Any) -> list[str]:
+    """A user's chosen filter fields: known ids only, no repeats, their own order."""
+    if not isinstance(fields, list):
+        return list(DEFAULT_FIELDS)
+    chosen: list[str] = []
+    for field in fields:
+        if isinstance(field, str) and field in FIELDS and field not in chosen:
+            chosen.append(field)
+    return chosen
+
+
+def clean_filters(raw: dict[str, Any]) -> dict[str, Any]:
+    """Known fields with usable values. Raises FilterError for a value that is not valid."""
+    clean: dict[str, Any] = {}
+    for key, value in (raw or {}).items():
+        if key not in FIELDS or value is None or str(value).strip() == "":
+            continue
+        label, kind, extra = FIELDS[key]
+        text_value = str(value).strip()[:MAX_TEXT]
+        if kind == "text":
+            clean[key] = text_value
+        elif kind == "bic":
+            bic = "".join(ch for ch in text_value.upper() if ch.isalnum())
+            if not bic:
+                raise FilterError(f"{label}: enter letters or digits of a BIC.")
+            clean[key] = bic[:11]
+        elif kind in ("number", "count"):
+            try:
+                number = float(text_value)
+            except ValueError:
+                raise FilterError(f"{label}: enter a number.") from None
+            if kind == "number" and not 0 <= number <= 100:
+                raise FilterError(f"{label}: enter a score from 0 to 100.")
+            if kind == "count" and number < 0:
+                raise FilterError(f"{label}: enter 0 or more.")
+            clean[key] = int(number) if kind == "count" else number
+        elif kind == "date":
+            try:
+                clean[key] = date.fromisoformat(text_value).isoformat()
+            except ValueError:
+                raise FilterError(f"{label}: enter a date as YYYY-MM-DD.") from None
+        elif kind == "choice":
+            if text_value not in extra:
+                raise FilterError(f"{label}: choose one of {', '.join(extra.values())}.")
+            clean[key] = text_value
+    if "score_min" in clean and "score_max" in clean and clean["score_min"] > clean["score_max"]:
+        raise FilterError("Score from is higher than Score up to.")
+    if "date_from" in clean and "date_to" in clean and clean["date_from"] > clean["date_to"]:
+        raise FilterError("Screened from is after Screened until.")
+    return clean
+
+
+def sql_conditions(filters: dict[str, Any], detections_table: str) -> tuple[list[str], dict[str, Any]]:
+    """(conditions, params) for screening_results r JOIN swift_messages m. Values are bound, never inlined."""
+    conditions: list[str] = []
+    params: dict[str, Any] = {}
+
+    def like(key: str, column: str) -> None:
+        conditions.append(f"{column} ILIKE :f_{key}")
+        params[f"f_{key}"] = f"%{filters[key]}%"
+
+    for key in filters:
+        if key == "screened_name":
+            like(key, "r.screening_details->'request_body'->>'name'")
+        elif key == "reference":
+            like(key, "m.message_reference")
+        elif key == "case_reference":
+            like(key, "r.screening_reference")
+        elif key == "uetr":
+            like(key, "m.uetr")
+        elif key == "message_type":
+            like(key, "m.message_type")
+        elif key in ("matched_name", "watchlist"):
+            column = "d.matched_entity" if key == "matched_name" else "d.watchlist_name"
+            conditions.append(f"EXISTS (SELECT 1 FROM {detections_table} d WHERE d.result_id = r.result_id "
+                              f"AND {column} ILIKE :f_{key})")
+            params[f"f_{key}"] = f"%{filters[key]}%"
+        elif key in ("sender_bic", "receiver_bic"):
+            conditions.append(f"upper(m.{key}) LIKE :f_{key}")
+            params[f"f_{key}"] = f"{filters[key]}%"            # starts with: BANKDEFF matches every branch
+        elif key == "direction":
+            conditions.append("m.direction = :f_direction")
+            params["f_direction"] = filters[key]
+        elif key == "score_min":
+            conditions.append("r.maximum_score >= :f_score_min")
+            params["f_score_min"] = filters[key]
+        elif key == "score_max":
+            conditions.append("r.maximum_score <= :f_score_max")
+            params["f_score_max"] = filters[key]
+        elif key == "matches_min":
+            conditions.append("COALESCE(r.total_detections, 0) >= :f_matches_min")
+            params["f_matches_min"] = filters[key]
+        elif key == "date_from":
+            conditions.append("r.screened_at >= CAST(:f_date_from AS date)")
+            params["f_date_from"] = filters[key]
+        elif key == "date_to":
+            conditions.append("r.screened_at < CAST(:f_date_to AS date) + interval '1 day'")
+            params["f_date_to"] = filters[key]
+        elif key == "duplicate":
+            flag = "COALESCE(r.screening_details->'duplicate_check'->>'is_duplicate','false') = 'true'"
+            conditions.append(flag if filters[key] == "yes" else f"NOT ({flag})")
+    return conditions, params

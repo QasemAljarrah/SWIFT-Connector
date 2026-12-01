@@ -277,3 +277,16 @@ def test_deleting_a_risk_country_needs_edit_rights():
     assert viewer.delete("/api/risk-countries/1", headers={"X-CSRF-Token": viewer_token}).status_code == 403
     # an administrator passes the permission check (no database in this test: 503, not 403)
     assert client.delete("/api/risk-countries/1", headers={"X-CSRF-Token": token}).status_code in (404, 503)
+
+
+def test_case_result_filters_are_listed_and_bad_values_are_refused():
+    _, client = make_client()
+    sign_in(client, "admin", "Admin@123")
+    catalog = client.get("/api/screening-results/filters")
+    assert catalog.status_code == 200
+    assert {"matched_name", "sender_bic", "receiver_bic"} <= {field["id"] for field in catalog.json()["fields"]}
+    bad = client.get("/api/screening-results?score_min=150")
+    assert bad.status_code == 422 and "0 to 100" in bad.json()["detail"]
+    prefs = client.put("/api/me/preferences/case-filters", headers={"X-CSRF-Token": client.get("/api/auth/csrf").json()["csrf_token"]},
+                       json={"fields": ["watchlist", "nonsense"]})
+    assert prefs.status_code == 200 and prefs.json()["value"]["fields"] == ["watchlist"]

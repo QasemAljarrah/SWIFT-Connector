@@ -853,7 +853,7 @@ class DatabaseStore:
                            message_id, event_type, type(exc).__name__)
 
     def search_results(self, query: str = "", status: str = "", limit: int = 25, offset: int = 0,
-                       duplicates_only: bool = False) -> dict[str, Any]:
+                       duplicates_only: bool = False, filters: dict[str, Any] | None = None) -> dict[str, Any]:
         """Search stored screening results by case/reference/UETR/IDs or any text in the stored request/response."""
         engine = self._ready()
         m = self._qualified("swift_messages")
@@ -863,6 +863,11 @@ class DatabaseStore:
         where = ["(:q = '' OR m.message_reference ILIKE :like OR m.uetr ILIKE :like OR r.screening_reference ILIKE :like "
                  "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR CAST(r.screening_details AS TEXT) ILIKE :like)"]
         params: dict[str, Any] = {"q": query, "like": f"%{query}%", "limit": limit, "offset": offset}
+        if filters:                       # already cleaned by case_filters.clean_filters
+            from .case_filters import sql_conditions
+            conditions, filter_params = sql_conditions(filters, self._qualified("screening_detections"))
+            where.extend(conditions)
+            params.update(filter_params)
         base_where = " AND ".join(where)
         duplicate_flag = "COALESCE(r.screening_details->'duplicate_check'->>'is_duplicate','false') = 'true'"
         status_where = (base_where + (" AND r.screening_status = :status" if status else "")
