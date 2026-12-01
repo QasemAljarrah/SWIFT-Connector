@@ -433,7 +433,8 @@ td > .ds-state { padding-block: var(--ds-space-6); }
 .navbar .d-flex { scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
 
 .sidebar-show-btn {
-  inset-inline-start: var(--ds-space-4); left: auto;
+  inset-inline-start: var(--ds-space-4); inset-block-start: var(--ds-space-4);
+  width: 40px; height: 40px;
   background: var(--ds-nav-bg); color: var(--ds-nav-text-strong);
   border: 1px solid var(--ds-nav-line); border-radius: var(--ds-radius-md); box-shadow: var(--ds-shadow-2);
 }
@@ -471,3 +472,8 @@ td > .ds-state { padding-block: var(--ds-space-6); }
 .sidebar-theme-toggle .design-picker .form-select option { color: var(--ds-text); background: var(--ds-surface); }
 .design-picker__help { font-size: var(--ds-fs-xs); color: var(--ds-text-muted); }
 .sidebar-theme-toggle .design-picker__help { color: var(--ds-nav-muted); }
+
+/* While the sidebar is hidden, the floating "Show sidebar" button never covers the page title */
+body.sidebar-collapsed .dashboard-shell, html.sidebar-collapsed .dashboard-shell { padding-top: 72px; }
+@media (max-width: 991.98px) { .dashboard-shell { padding-top: 72px; } }
+.sidebar-show-btn:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
