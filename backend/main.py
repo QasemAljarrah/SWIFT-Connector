@@ -1516,7 +1516,11 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                                        status: str = Query(default="", pattern=r"^(|HIT|CLEAR|ERROR|hit|clear|error)$"),
                                        limit: int = Query(default=25, ge=1, le=100),
                                        offset: int = Query(default=0, ge=0),
-                                       duplicates: bool = Query(default=False)):
+                                       duplicates: bool = Query(default=False),
+                                       sort: str = Query(default="", max_length=30),
+                                       dir: str = Query(default="desc", pattern=r"^(asc|desc)$")):
+        if sort and sort not in case_filters.SORT_COLUMNS:
+            raise HTTPException(422, "This column cannot be sorted.")
         try:
             filters = case_filters.clean_filters(
                 {key: value for key, value in request.query_params.items() if key in case_filters.FIELDS})
@@ -1524,6 +1528,8 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             raise HTTPException(422, str(exc)) from exc
         try:
             extra = {"filters": filters} if filters else {}     # stores without filter support still work
+            if sort:
+                extra.update(sort=sort, direction=dir)
             return app.state.database.search_results(query=q, status=status, limit=limit, offset=offset,
                                                      duplicates_only=duplicates, **extra)
         except DatabaseUnavailable as exc:

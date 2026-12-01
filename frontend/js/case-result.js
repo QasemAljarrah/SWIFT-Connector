@@ -22,7 +22,8 @@ const $ = id => document.getElementById(id);
 const PAGE_SIZE = 20;
 const state = { config: null, connected: false, query: '', status: '', duplicates: false, offset: 0, lastApiBody: null,
   items: [], total: 0,     // items: every result loaded so far (all page layouts render from it)
-  filters: {} };           // filter panel values (case-filters.js), sent as query parameters
+  filters: {},             // filter panel values (case-filters.js), sent as query parameters
+  paging: null };          // Table layout: { page, size, sort, dir } = one server page at a time
 
 // ---------- small DOM helpers (textContent only, never innerHTML with data) ----------
 const techView = () => document.documentElement.classList.contains('tech-view');
@@ -754,9 +755,15 @@ async function loadSftpReviewQueue() {
   }
 }
 
-async function searchDatabase(append = false) {
-  if (!append) state.offset = 0;
-  const params = new URLSearchParams({ q: state.query, status: state.status, limit: PAGE_SIZE, offset: state.offset });
+async function searchDatabase(append = false, keepPage = false) {
+  const paging = state.paging;
+  if (paging) {                         // pages: a new search starts at page 1
+    append = false;
+    if (!keepPage) paging.page = 0;
+    state.offset = paging.page * paging.size;
+  } else if (!append) state.offset = 0;
+  const params = new URLSearchParams({ q: state.query, status: state.status, limit: paging ? paging.size : PAGE_SIZE, offset: state.offset });
+  if (paging?.sort) { params.set('sort', paging.sort); params.set('dir', paging.dir || 'desc'); }
   for (const [key, value] of Object.entries(state.filters || {})) if (String(value).trim()) params.set(key, value);
   if (state.duplicates) params.set('duplicates', 'true');
   const data = await api(`/api/screening-results?${params}`, {}, 'database');
@@ -772,10 +779,11 @@ async function searchDatabase(append = false) {
         : 'No screening results are stored yet.', state.duplicates ? 'clear' : ''));
   }
   state.offset += data.items.length;
+  if (paging) paging.total = data.total;
   const filterName = { hit: 'Possible matches', dup: 'Possible duplicate payments', clear: 'Clear results', error: 'Failed screenings' }[activeFilter()];
   $('db-title').textContent = state.query ? `Results for “${state.query}”` : filterName || 'Recent screening results';
   $('db-count').textContent = `Showing ${Math.min(state.offset, data.total)} of ${data.total}`;
-  $('load-more').classList.toggle('d-none', state.offset >= data.total);
+  $('load-more').classList.toggle('d-none', Boolean(paging) || state.offset >= data.total);
   window.CaseLayouts?.render(append);
 }
 

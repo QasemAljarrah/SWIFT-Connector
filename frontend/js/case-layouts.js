@@ -23,7 +23,7 @@
   const LAYOUTS = [
     ['workbench', 'Workbench', 'Overview: list with the on-hold queue beside it'],
     ['split', 'Split view', 'List on the left, details on the right'],
-    ['table', 'Table', 'Every field in a sortable column'],
+    ['table', 'Table', 'Cases in pages of 10 or 20, choose the columns, open a case under its row'],
     ['board', 'Board', 'Columns by status'],
     ['timeline', 'Timeline', 'Grouped by day on a time rail'],
     ['triage', 'Triage', 'One result at a time (← → or J K)'],
@@ -77,7 +77,17 @@
   }
 
   function setLayout(id) {
+    const wasTable = layout === 'table' && state.paging;
     layout = id;
+    if (id === 'table' && !state.paging) {
+      state.paging = { page: 0, size: tablePrefs.page_size, sort: '', dir: 'desc' };
+      loadTablePrefs();
+      if (started) searchDatabase(false).catch(error => showMessage(error.message));
+    } else if (id !== 'table' && wasTable) {
+      closeCase();
+      state.paging = null;
+      searchDatabase(false).catch(error => showMessage(error.message));
+    }
     localStorage.setItem(KEY, id);
     main.dataset.layout = id;
     document.querySelectorAll('.cx-layout-btn').forEach(button => {
@@ -105,6 +115,7 @@
 
   // ── Rendering ─────────────────────────────────────────────────────────────
   function render() {
+    closeCase();
     if (layout === 'workbench') { view.hidden = true; view.replaceChildren(); return; }
     view.hidden = false;
     view.replaceChildren();
@@ -173,69 +184,260 @@
   }
 
   // Table -----------------------------------------------------------------------
-  const COLUMNS = [
-    ['screening_status', 'Status', 'text'], ['message_reference', 'Reference', 'text'], ['screened_value', 'Screened name', 'text'],
-    ['message_type', 'Type', 'text'], ['sender_bic', 'Sender', 'text'], ['receiver_bic', 'Receiver', 'text'],
-    ['total_detections', 'Matches', 'num'], ['maximum_score', 'Score', 'num'], ['screened_at', 'Screened', 'num'],
-  ];
+  // One server page at a time (10 or 20 rows), sorted on the server, columns chosen
+  // per user (/api/me/preferences/case-table). A case opens in a row under its own row.
+  const CASE_STATES = {
+    RECEIVED: ['neutral', 'Received'], PENDING: ['neutral', 'Pending'], SCREENING: ['info', 'Screening'],
+    HIT: ['danger', 'Possible match'], ON_HOLD: ['warning', 'On hold'], HELD: ['warning', 'On hold'],
+    BLOCKED: ['danger', 'Blocked'], REJECTED: ['danger', 'Rejected'], RELEASED: ['success', 'Released'],
+    CLEAN: ['success', 'Clear'], CLEAR: ['success', 'Clear'], DELIVERED: ['success', 'Delivered'],
+    ERROR: ['warning', 'Error'], SCREENING_ERROR: ['warning', 'Screening error'],
+  };
+  function caseState(value) {
+    const key = String(value || '').toUpperCase();
+    const [tone, label] = CASE_STATES[key] || ['neutral', key ? key.toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : 'Unknown'];
+    return h('span', `ds-status ds-status--${tone}`, label);
+  }
+  const directionWord = value => ({ INBOUND: 'Inbound', OUTBOUND: 'Outbound' })[String(value || '').toUpperCase()] || (value || '—');
 
-  function sorted() {
-    const [key] = COLUMNS.find(([k]) => k === sort.key);
-    const factor = sort.dir === 'ascending' ? 1 : -1;
-    return [...items()].sort((a, b) => {
-      const x = a[key] ?? '', y = b[key] ?? '';
-      if (typeof x === 'number' || typeof y === 'number') return ((Number(x) || -1) - (Number(y) || -1)) * factor;
-      return String(x).localeCompare(String(y)) * factor;
+  // id: [label, sort key or '', kind, cell(item)]
+  const TABLE_COLUMNS = {
+    status: ['Result', 'status', 'text', item => {
+      const cell = h('span', 'cx-cell-pills');
+      cell.append(statusBadge(item.screening_status));
+      const flag = duplicateFlag(item.duplicate_check);
+      if (flag) cell.append(flag);
+      return cell;
+    }],
+    case_state: ['Case state', 'case_state', 'text', item => caseState(item.message_status)],
+    reference: ['Payment reference', 'reference', 'text', item => h('strong', 'cx-ref', ref(item))],
+    name: ['Screened name', 'name', 'text', item => h('span', 'cx-clip', item.screened_value || '—')],
+    type: ['Type', 'type', 'text', item => h('span', 'cr-type', item.message_type || '—')],
+    direction: ['Direction', 'direction', 'text', item => document.createTextNode(directionWord(item.direction))],
+    sender: ['Sender bank', 'sender', 'text', item => h('span', 'cx-mono', item.sender_bic || '—')],
+    receiver: ['Receiver bank', 'receiver', 'text', item => h('span', 'cx-mono', item.receiver_bic || '—')],
+    matches: ['Matches', 'matches', 'num', item => document.createTextNode(String(item.total_detections ?? 0))],
+    score: ['Score', 'score', 'num', item => scoreMeter(item.maximum_score)],
+    screened_at: ['Screened', 'screened_at', 'num', item => {
+      const time = document.createElement('time');
+      time.dateTime = item.screened_at || '';
+      time.textContent = shortDate(item.screened_at);
+      time.title = formatDate(item.screened_at);
+      return time;
+    }],
+    case_reference: ['Case reference', 'case_reference', 'text', item => h('span', 'cx-mono', item.screening_reference || '—')],
+    uetr: ['UETR', '', 'text', item => h('span', 'cx-mono cx-clip', item.uetr || '—')],
+    result_id: ['Result #', 'result_id', 'num', item => document.createTextNode(`#${item.result_id}`)],
+  };
+  const DEFAULT_COLUMNS = ['status', 'case_state', 'reference', 'name', 'sender', 'receiver', 'score', 'screened_at'];
+  let tablePrefs = { columns: [...DEFAULT_COLUMNS], page_size: 10 };
+  let tablePrefsLoaded = false;
+  let openCaseId = null;
+
+  async function loadTablePrefs() {
+    if (tablePrefsLoaded) return;
+    tablePrefsLoaded = true;
+    try {
+      const value = (await api('/api/me/preferences/case-table', {}, 'case-result')).value || {};
+      tablePrefs = { columns: (value.columns || DEFAULT_COLUMNS).filter(id => TABLE_COLUMNS[id]), page_size: value.page_size || 10 };
+    } catch (_) { /* defaults */ }
+    if (layout === 'table' && state.paging && state.paging.size !== tablePrefs.page_size) {
+      state.paging.size = tablePrefs.page_size;
+      searchDatabase(false).catch(error => showMessage(error.message));
+    } else if (layout === 'table') render();
+  }
+
+  async function saveTablePrefs() {
+    try {
+      await api('/api/me/preferences/case-table', {
+        method: 'PUT', headers: { ...(await csrfHeader()), 'Content-Type': 'application/json' },
+        body: JSON.stringify(tablePrefs),
+      }, 'case-result');
+    } catch (error) { window.SwiftUI?.toast?.(`Your table settings could not be saved: ${error.message}`, 'error'); }
+  }
+
+  function goToPage(page) {
+    closeCase();
+    state.paging.page = page;
+    searchDatabase(false, true).then(() => view.querySelector('.cx-table')?.focus()).catch(error => showMessage(error.message));
+  }
+
+  function pager(position) {
+    const { page, size, total = state.total } = state.paging;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const nav = h('nav', `cx-pager cx-pager-${position}`);
+    nav.setAttribute('aria-label', position === 'top' ? 'Table pages' : 'Table pages (bottom)');
+    const from = total ? page * size + 1 : 0;
+    const to = Math.min(total, (page + 1) * size);
+    nav.append(h('span', 'cx-pager-range ds-num', `${from}–${to} of ${total}`));
+    const buttons = h('span', 'cx-pager-buttons');
+    const make = (label, aria, target, disabled) => {
+      const button = h('button', 'btn btn-outline-secondary btn-sm', label);
+      button.type = 'button';
+      button.setAttribute('aria-label', aria);
+      button.disabled = disabled;
+      button.addEventListener('click', () => goToPage(target));
+      return button;
+    };
+    buttons.append(make('«', 'First page', 0, page === 0), make('‹ Previous', 'Previous page', page - 1, page === 0),
+      h('span', 'cx-pager-page ds-num', `Page ${page + 1} of ${pages}`),
+      make('Next ›', 'Next page', page + 1, page >= pages - 1), make('»', 'Last page', pages - 1, page >= pages - 1));
+    nav.append(buttons);
+    return nav;
+  }
+
+  function tableTools() {
+    const tools = h('div', 'cx-table-tools');
+    // Rows per page
+    const sizeLabel = h('label', 'cx-tool');
+    sizeLabel.append(h('span', '', 'Rows per page'));
+    const size = h('select', 'form-select form-select-sm');
+    for (const value of [10, 20]) size.add(new Option(String(value), String(value)));
+    size.value = String(state.paging.size);
+    size.addEventListener('change', () => {
+      tablePrefs.page_size = Number(size.value);
+      state.paging.size = tablePrefs.page_size;
+      saveTablePrefs();
+      closeCase();
+      searchDatabase(false).catch(error => showMessage(error.message));
     });
+    sizeLabel.append(size);
+    // Columns menu
+    const menu = h('details', 'cx-addfilter cx-columns');
+    const summary = h('summary', 'btn btn-outline-secondary btn-sm');
+    summary.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>';
+    summary.append(h('span', '', `Columns (${tablePrefs.columns.length})`));
+    const list = h('fieldset', 'cx-addfilter-list cx-columns-list');
+    list.append(h('legend', 'visually-hidden', 'Columns to show'));
+    for (const [id, [label]] of Object.entries(TABLE_COLUMNS)) {
+      const option = h('label', 'cx-column-option');
+      const box = h('input', 'form-check-input');
+      box.type = 'checkbox';
+      box.checked = tablePrefs.columns.includes(id);
+      box.disabled = box.checked && tablePrefs.columns.length === 1;     // keep at least one column
+      box.addEventListener('change', () => {
+        tablePrefs.columns = box.checked
+          ? Object.keys(TABLE_COLUMNS).filter(key => key === id || tablePrefs.columns.includes(key))
+          : tablePrefs.columns.filter(key => key !== id);
+        saveTablePrefs();
+        render();
+        view.querySelector('.cx-columns').open = true;
+        view.querySelector(`.cx-columns input[data-column="${id}"]`)?.focus();
+      });
+      box.dataset.column = id;
+      option.append(box, h('span', '', label));
+      list.append(option);
+    }
+    const reset = h('button', 'cx-addfilter-reset', 'Reset to the default columns');
+    reset.type = 'button';
+    reset.addEventListener('click', () => { tablePrefs.columns = [...DEFAULT_COLUMNS]; saveTablePrefs(); render(); });
+    list.append(reset);
+    menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; summary.focus(); } });
+    menu.append(summary, list);
+    tools.append(sizeLabel, menu, pager('top'));
+    return tools;
   }
 
   function renderTable() {
-    const wrap = h('div', 'table-responsive cx-table-wrap');
-    const table = h('table', 'table table-hover cx-table');
-    const caption = h('caption', 'visually-hidden', 'Screening results. Column headers sort the table.');
+    const columns = tablePrefs.columns.filter(id => TABLE_COLUMNS[id]);
+    view.append(tableTools());
+    const wrap = h('div', 'cx-table-wrap');
+    const table = h('table', 'cx-table');
+    table.tabIndex = -1;
+    table.append(h('caption', 'visually-hidden', 'Screening cases. Select a row to open the case under it; column headers sort all cases.'));
     const head = h('thead');
     const headRow = h('tr');
-    for (const [key, label, kind] of COLUMNS) {
+    const expandHead = h('th', 'cx-col-expand');
+    expandHead.scope = 'col';
+    expandHead.append(h('span', 'visually-hidden', 'Open'));
+    headRow.append(expandHead);
+    for (const id of columns) {
+      const [label, sortKey, kind] = TABLE_COLUMNS[id];
       const th = h('th', kind === 'num' ? 'num' : '');
       th.scope = 'col';
-      th.setAttribute('aria-sort', sort.key === key ? sort.dir : 'none');
-      const button = h('button', 'ds-sort', label);
-      button.type = 'button';
-      button.addEventListener('click', () => {
-        sort = { key, dir: sort.key === key && sort.dir === 'descending' ? 'ascending' : 'descending' };
-        render();
-        view.querySelector(`th[aria-sort]:not([aria-sort="none"]) .ds-sort`)?.focus();
-      });
-      th.append(button);
+      if (sortKey) {
+        const active = state.paging.sort === sortKey;
+        th.setAttribute('aria-sort', active ? (state.paging.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+        const button = h('button', 'ds-sort', label);
+        button.type = 'button';
+        button.addEventListener('click', () => {
+          state.paging.dir = active && state.paging.dir === 'desc' ? 'asc' : 'desc';
+          state.paging.sort = sortKey;
+          closeCase();
+          searchDatabase(false).then(() => view.querySelector(`th[aria-sort]:not([aria-sort="none"]) .ds-sort`)?.focus())
+            .catch(error => showMessage(error.message));
+        });
+        th.append(button);
+      } else th.textContent = label;
       headRow.append(th);
     }
     head.append(headRow);
     const body = h('tbody');
-    for (const item of sorted()) {
-      const row = h('tr', `cr-result-${statusOf(item).toLowerCase()}`);
-      const status = h('td');
-      status.append(statusBadge(item.screening_status));
-      const flag = duplicateFlag(item.duplicate_check);
-      if (flag) status.append(flag);
-      const refCell = h('td');
-      const link = h('button', 'cx-link', ref(item));
-      link.type = 'button';
-      link.addEventListener('click', event => { event.stopPropagation(); openResult(item.result_id); });
-      refCell.append(link);
-      const score = h('td', 'num');
-      score.append(scoreMeter(item.maximum_score));
-      const when = h('td', 'num');
-      when.textContent = shortDate(item.screened_at);
-      when.title = formatDate(item.screened_at);
-      row.append(status, refCell, h('td', 'cx-td-name', item.screened_value || '—'), h('td', '', item.message_type || ''),
-        h('td', 'cx-mono', item.sender_bic || '—'), h('td', 'cx-mono', item.receiver_bic || '—'),
-        h('td', 'num', String(item.total_detections ?? 0)), score, when);
-      row.addEventListener('click', () => openResult(item.result_id));
+    for (const item of items()) {
+      const row = h('tr', `cx-case-row cr-result-${statusOf(item).toLowerCase()}`);
+      row.dataset.id = item.result_id;
+      const toggleCell = h('td', 'cx-col-expand');
+      const toggle = h('button', 'cx-expand-btn');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-controls', `cx-case-${item.result_id}`);
+      toggle.setAttribute('aria-label', `Open case ${ref(item)}`);
+      toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+      toggle.addEventListener('click', event => { event.stopPropagation(); toggleCase(item, row); });
+      toggleCell.append(toggle);
+      row.append(toggleCell);
+      for (const id of columns) {
+        const [, , kind, cell] = TABLE_COLUMNS[id];
+        const td = h('td', kind === 'num' ? 'num' : '');
+        td.append(cell(item));
+        row.append(td);
+      }
+      row.addEventListener('click', () => toggleCase(item, row));
       body.append(row);
     }
-    table.append(caption, head, body);
+    table.append(head, body);
     wrap.append(table);
-    view.append(wrap);
+    view.append(wrap, pager('bottom'));
+  }
+
+  // Opens one case under its row (the case details are docked there); closes any other.
+  function toggleCase(item, row) {
+    const opening = openCaseId !== item.result_id;
+    closeCase();
+    if (!opening) { row.querySelector('.cx-expand-btn')?.focus(); return; }
+    openCaseId = item.result_id;
+    row.classList.add('is-open');
+    row.querySelector('.cx-expand-btn').setAttribute('aria-expanded', 'true');
+    const detailRow = h('tr', 'cx-case-detail');
+    detailRow.id = `cx-case-${item.result_id}`;
+    const cell = h('td');
+    cell.colSpan = row.children.length;
+    const box = h('div', 'cx-case-box');
+    const bar = h('div', 'cx-case-bar');
+    bar.append(h('strong', '', `Case ${ref(item)}`));
+    const hide = h('button', 'btn btn-outline-secondary btn-sm', 'Close case');
+    hide.type = 'button';
+    hide.addEventListener('click', () => { closeCase(); row.querySelector('.cx-expand-btn')?.focus(); });
+    bar.append(hide);
+    box.append(bar);
+    cell.append(box);
+    detailRow.append(cell);
+    row.after(detailRow);
+    dockDrawer(true);
+    box.append(drawer);
+    openResult(item.result_id);
+    detailRow.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  function closeCase() {
+    if (openCaseId == null) return;
+    view.querySelector('.cx-case-detail')?.remove();
+    view.querySelectorAll('.cx-case-row.is-open').forEach(row => {
+      row.classList.remove('is-open');
+      row.querySelector('.cx-expand-btn')?.setAttribute('aria-expanded', 'false');
+    });
+    openCaseId = null;
+    dockDrawer(false);
   }
 
   // Board -----------------------------------------------------------------------
@@ -371,5 +573,7 @@
     },
   };
   buildSwitcher();
+  let started = false;          // the page's first search is started by case-result.js
   setLayout(layout);
+  started = true;
 })();

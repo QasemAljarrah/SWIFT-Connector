@@ -27,6 +27,41 @@ FIELDS: dict[str, tuple[str, str, Any]] = {
     "date_to": ("Screened until", "date", None),
     "duplicate": ("Possible duplicate", "choice", {"yes": "Yes", "no": "No"}),
 }
+# Sortable table columns: id -> SQL expression (whitelisted; the browser only sends the id).
+SORT_COLUMNS: dict[str, str] = {
+    "screened_at": "r.screened_at", "score": "r.maximum_score", "matches": "r.total_detections",
+    "reference": "m.message_reference", "status": "r.screening_status", "case_state": "m.message_status",
+    "type": "m.message_type", "direction": "m.direction", "sender": "m.sender_bic", "receiver": "m.receiver_bic",
+    "name": "r.screening_details->'request_body'->>'name'", "result_id": "r.result_id",
+    "case_reference": "r.screening_reference",
+}
+
+# Columns a user can show in the Case results table, and the ones shown at first.
+TABLE_COLUMNS = ("status", "case_state", "reference", "name", "type", "direction", "sender", "receiver",
+                 "matches", "score", "screened_at", "case_reference", "uetr", "result_id")
+DEFAULT_TABLE_COLUMNS = ["status", "case_state", "reference", "name", "sender", "receiver", "score", "screened_at"]
+PAGE_SIZES = (10, 20)
+
+
+def order_by(sort: str | None, direction: str | None) -> str:
+    """ORDER BY for a whitelisted column; newest result first by default."""
+    column = SORT_COLUMNS.get(sort or "")
+    if not column:
+        return "r.result_id DESC"
+    way = "ASC" if (direction or "").lower() == "asc" else "DESC"
+    return f"{column} {way} NULLS LAST, r.result_id DESC"
+
+
+def clean_table_prefs(raw: Any) -> dict[str, Any]:
+    """A user's table: visible columns (at least one, known ids, their order) and rows per page."""
+    raw = raw if isinstance(raw, dict) else {}
+    columns = raw.get("columns")
+    chosen = [c for i, c in enumerate(columns) if c in TABLE_COLUMNS and c not in columns[:i]] if isinstance(columns, list) else []
+    size = raw.get("page_size")
+    return {"columns": chosen or list(DEFAULT_TABLE_COLUMNS),
+            "page_size": size if size in PAGE_SIZES else PAGE_SIZES[0]}
+
+
 DEFAULT_FIELDS = ["screened_name", "matched_name", "sender_bic", "receiver_bic", "date_from", "date_to", "score_min"]
 MAX_TEXT = 100
 

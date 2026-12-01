@@ -46,9 +46,16 @@ def clean_case_filters(raw: Any) -> dict[str, Any]:
     return {"fields": clean_field_list(raw.get("fields"))}
 
 
+def clean_case_table(raw: Any) -> dict[str, Any]:
+    """Which Case results table columns a user shows, and rows per page."""
+    from .case_filters import clean_table_prefs
+    return clean_table_prefs(raw)
+
+
 CLEANERS: dict[str, tuple[Callable[[Any], dict[str, Any]], dict[str, Any]]] = {
     "control-center": (clean_control_center, CONTROL_CENTER_DEFAULT),
     "case-filters": (clean_case_filters, {"fields": None}),
+    "case-table": (clean_case_table, {}),
 }
 
 

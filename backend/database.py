@@ -853,7 +853,8 @@ class DatabaseStore:
                            message_id, event_type, type(exc).__name__)
 
     def search_results(self, query: str = "", status: str = "", limit: int = 25, offset: int = 0,
-                       duplicates_only: bool = False, filters: dict[str, Any] | None = None) -> dict[str, Any]:
+                       duplicates_only: bool = False, filters: dict[str, Any] | None = None,
+                       sort: str | None = None, direction: str | None = None) -> dict[str, Any]:
         """Search stored screening results by case/reference/UETR/IDs or any text in the stored request/response."""
         engine = self._ready()
         m = self._qualified("swift_messages")
@@ -863,6 +864,7 @@ class DatabaseStore:
         where = ["(:q = '' OR m.message_reference ILIKE :like OR m.uetr ILIKE :like OR r.screening_reference ILIKE :like "
                  "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR CAST(r.screening_details AS TEXT) ILIKE :like)"]
         params: dict[str, Any] = {"q": query, "like": f"%{query}%", "limit": limit, "offset": offset}
+        from .case_filters import order_by
         if filters:                       # already cleaned by case_filters.clean_filters
             from .case_filters import sql_conditions
             conditions, filter_params = sql_conditions(filters, self._qualified("screening_detections"))
@@ -886,13 +888,13 @@ class DatabaseStore:
                 rows = conn.execute(text(
                     f"SELECT r.result_id,r.message_id,r.screening_reference,r.screening_status,r.maximum_score,r.total_fields,"
                     f"r.total_detections,r.screening_profile,r.screened_at,m.message_type,m.message_reference,m.sender_bic,"
-                    f"m.receiver_bic,m.uetr,m.direction,"
+                    f"m.receiver_bic,m.uetr,m.direction,m.message_status,"
                     f"r.screening_details->'request_body'->>'name' AS screened_value,"
                     f"r.screening_details->'request_body'->>'minimumNameScore' AS minimum_score,"
                     f"r.screening_details->>'http_status' AS http_status,"
                     f"r.screening_details->'duplicate_check' AS duplicate_check "
                     f"FROM {r} r JOIN {m} m ON m.message_id=r.message_id WHERE {status_where} "
-                    f"ORDER BY r.result_id DESC LIMIT :limit OFFSET :offset"), params).mappings().all()
+                    f"ORDER BY {order_by(sort, direction)} LIMIT :limit OFFSET :offset"), params).mappings().all()
         except SQLAlchemyError as exc:
             raise DatabaseUnavailable(f"Could not search stored screening results ({type(exc).__name__}).") from exc
         return {"items": [{key: _json_safe(value) for key, value in row.items()} for row in rows],

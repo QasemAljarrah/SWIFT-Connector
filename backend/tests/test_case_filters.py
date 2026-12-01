@@ -65,3 +65,20 @@ def test_catalog_lists_choices_for_choice_fields():
     fields = {field["id"]: field for field in cf.catalog()}
     assert set(cf.DEFAULT_FIELDS) <= set(fields)
     assert [option["value"] for option in fields["direction"]["options"]] == ["INBOUND", "OUTBOUND"]
+
+
+def test_sorting_uses_whitelisted_columns_only():
+    assert cf.order_by("score", "asc") == "r.maximum_score ASC NULLS LAST, r.result_id DESC"
+    assert cf.order_by("m.message_status; DROP TABLE x", "asc") == "r.result_id DESC"   # unknown: default order
+    assert cf.order_by(None, None) == "r.result_id DESC"
+
+
+def test_each_user_keeps_their_own_table_columns_and_page_size(tmp_path):
+    prefs = UserPreferences(tmp_path / "prefs.json")
+    first = prefs.get("ana", "case-table")
+    assert first == {"columns": cf.DEFAULT_TABLE_COLUMNS, "page_size": 10}
+    saved = prefs.set("ana", "case-table", {"columns": ["case_state", "bogus", "score", "score"], "page_size": 20})
+    assert saved == {"columns": ["case_state", "score"], "page_size": 20}
+    assert prefs.set("ana", "case-table", {"columns": [], "page_size": 999}) == \
+        {"columns": cf.DEFAULT_TABLE_COLUMNS, "page_size": 10}           # never an empty table or odd page size
+    assert prefs.get("bob", "case-table")["columns"] == cf.DEFAULT_TABLE_COLUMNS
