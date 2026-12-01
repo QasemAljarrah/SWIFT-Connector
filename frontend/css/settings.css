@@ -1402,21 +1402,35 @@ body:not(.sidebar-collapsed) .cc-savebar { left: calc(50% + 144px); }
 .cc-simple-track i { display: block; height: 100%; border-radius: 3px; background: var(--sw); }
 .cc-legend[hidden] { display: none; }
 
-/* Secure Transfer Gateway · Source → Destination relay */
-.cc-relay-route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; align-items: stretch; margin-bottom: 8px; }
-.cc-relay-end { min-width: 0; margin: 0; padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-subtle); }
-.cc-relay-end legend { float: none; width: auto; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 0; font-size: 15px; font-weight: 720; color: var(--ink); }
-.cc-relay-end legend small { font-size: 12px; font-weight: 500; color: var(--muted); }
-.cc-relay-badge { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 13px; font-weight: 750; }
-#relay-destination .cc-relay-badge { background: var(--teal); }
-.cc-relay-end .form-label { font-size: 12.5px; margin-bottom: 3px; }
-.cc-relay-arrow { display: grid; place-items: center; color: var(--blue); }
-.cc-relay-test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
-.cc-relay-test .cc-msg { margin: 0; font-size: 12.5px; }
-.cc-relay-test [hidden], .cc-relay-end [hidden], #relay-done-wrap[hidden] { display: none !important; }
-#relay-state { margin-inline-end: 8px; }
-@media (max-width: 991.98px) {
-  .cc-relay-route { grid-template-columns: 1fr; }
-  .cc-relay-arrow { transform: rotate(90deg); }
-}
 .ox-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
+
+/* ── Secure Transfer Gateway · server layout (one or two SFTP servers) ── */
+.cc-topology { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--ds-space-3); margin-bottom: var(--ds-space-4); }
+.cc-topology-option {
+  display: flex; align-items: flex-start; gap: var(--ds-space-3); margin: 0; cursor: pointer;
+  padding: var(--ds-space-4); border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface); transition: border-color var(--ds-dur-fast) var(--ds-ease), background-color var(--ds-dur-fast) var(--ds-ease);
+}
+.cc-topology-option:hover { border-color: var(--ds-border-control); }
+.cc-topology-option:has(input:checked) { border-color: var(--ds-primary); background: var(--ds-primary-soft); }
+.cc-topology-option:has(input:focus-visible) { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.cc-topology-option input { flex: 0 0 auto; margin-top: 3px; }
+.cc-topology-option strong { display: block; color: var(--ds-text); font-size: var(--ds-fs-md); }
+.cc-topology-option small { display: block; color: var(--ds-text-muted); font-size: var(--ds-fs-sm); line-height: 1.45; margin-top: 2px; }
+.cc-route-steps {
+  margin: 0 0 var(--ds-space-5); padding: var(--ds-space-4) var(--ds-space-5); padding-inline-start: var(--ds-space-8);
+  border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface-sunken);
+  display: grid; gap: var(--ds-space-2); font-size: var(--ds-fs-sm); color: var(--ds-text-secondary);
+}
+.cc-route-steps[hidden], .cc-server-block[hidden], .cc-folder[hidden] { display: none !important; }
+.cc-server-block { margin-top: var(--ds-space-2); padding-top: var(--ds-space-2); border-top: 1px dashed var(--ds-border-strong); }
+.cc-server-test { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); }
+.cc-server-test .cc-msg { margin: 0; }
+.cc-folder-server {
+  display: none; justify-self: start; align-self: start; width: max-content;
+  padding: 1px 8px; border-radius: var(--ds-radius-full); font-size: var(--ds-fs-xs); font-weight: var(--ds-fw-semibold);
+  background: var(--ds-neutral-soft); color: var(--ds-text-secondary);
+}
+.cc-folder-server[data-server="swift"] { background: var(--ds-primary-soft); color: var(--ds-primary-text); }
+.two-servers .cc-folder-server { display: inline-block; }
+.two-servers .cc-folder-num { grid-row: 1 / span 4; }

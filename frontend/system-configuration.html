@@ -6,7 +6,7 @@
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=1" rel="stylesheet">
   <link href="/static/css/style.css?v=11" rel="stylesheet">
   <link href="/static/css/theme.css?v=2" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
-  <link href="/static/css/settings.css?v=40" rel="stylesheet">
+  <link href="/static/css/settings.css?v=41" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -356,7 +356,6 @@
         <div class="cc-gw-switch" role="tablist" aria-label="Gateway view">
           <button type="button" role="tab" class="cc-gw-view" data-gw-view="ops" aria-selected="true">Operations</button>
           <button type="button" role="tab" class="cc-gw-view" data-gw-view="settings" aria-selected="false" data-requires="settings.manage">Settings</button>
-          <button type="button" role="tab" class="cc-gw-view" data-gw-view="relay" aria-selected="false" data-requires="settings.manage">Source → Destination</button>
         </div>
 
         <!-- Operations: status, sync, polling, inbox, history -->
@@ -418,7 +417,26 @@
           </div>
         </header>
 
-        <h3 class="cc-sub">SSH endpoint &amp; authentication</h3>
+        <h3 class="cc-sub">Server layout</h3>
+        <div class="cc-topology" role="radiogroup" aria-label="Server layout">
+          <label class="cc-topology-option">
+            <input class="form-check-input" type="radio" name="sftp-topology" id="sftp-topology-one" value="one">
+            <span><strong>One SFTP server</strong><small>Core banking and SWIFT exchange message files on the same server.</small></span>
+          </label>
+          <label class="cc-topology-option">
+            <input class="form-check-input" type="radio" name="sftp-topology" id="sftp-topology-two" value="two">
+            <span><strong>Two SFTP servers</strong><small>Core banking and SWIFT each have their own server. Every message is screened before it is delivered to the other one.</small></span>
+          </label>
+        </div>
+        <ol class="cc-route-steps" id="sftp-route-steps" hidden>
+          <li><strong>Core → SWIFT:</strong> taken from <code>1_CORE_TO_SWIFT</code> on the Core banking server, screened, then delivered to <code>3_CLEARED_TO_SWIFT</code> on the SWIFT server.</li>
+          <li><strong>SWIFT → Core:</strong> taken from <code>2_SWIFT_TO_CORE</code> on the SWIFT server, screened, then delivered to <code>3_CLEARED_TO_CORE</code> on the Core banking server.</li>
+          <li><strong>On hold:</strong> a held message waits in <code>4_ON_HOLD</code> on the server it came from, and is delivered to the other server when released.</li>
+          <li><strong>Core banking server only:</strong> rejected, errors, archive, and a copy of every delivered message in <code>8_TRANSFERRED</code>.</li>
+          <li>Files are delivered under a temporary <code>.part</code> name and renamed only after the size is checked, so neither side ever reads a half-written file.</li>
+        </ol>
+
+        <h3 class="cc-sub" id="sftp-core-title">SSH endpoint &amp; authentication</h3>
         <div class="row g-3">
           <div class="col-md-6"><label class="form-label" for="sftp-host">Host</label><input id="sftp-host" class="form-control" type="text" placeholder="sftp.bank.local"></div>
           <div class="col-md-2"><label class="form-label" for="sftp-port">Port</label><input id="sftp-port" class="form-control" type="number" min="1" max="65535"></div>
@@ -434,6 +452,32 @@
             <textarea id="sftp-key" class="form-control code-input" rows="3" spellcheck="false" placeholder="Leave blank to keep the saved key"></textarea></div>
           <div class="col-12">
             <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="sftp-strict"> Enforce host-key verification (known_hosts, recommended for production)</label>
+          </div>
+        </div>
+
+        <div id="sftp-swift-block" class="cc-server-block" hidden>
+          <h3 class="cc-sub">SWIFT SFTP server</h3>
+          <p class="form-text mt-0">The server your SWIFT interface reads cleared outgoing messages from and drops incoming messages on.</p>
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label ds-required" for="swift-host">Host</label><input id="swift-host" class="form-control" type="text" placeholder="swift-sftp.bank.local" aria-describedby="swift-host-error"><div class="invalid-feedback" id="swift-host-error">Enter the SWIFT server host.</div></div>
+            <div class="col-md-2"><label class="form-label" for="swift-port">Port</label><input id="swift-port" class="form-control" type="number" min="1" max="65535"></div>
+            <div class="col-md-4"><label class="form-label" for="swift-timeout">Session timeout (s)</label><input id="swift-timeout" class="form-control" type="number" min="1" max="300"></div>
+            <div class="col-md-4"><label class="form-label ds-required" for="swift-username">Username</label><input id="swift-username" class="form-control" type="text" autocomplete="off" aria-describedby="swift-username-error"><div class="invalid-feedback" id="swift-username-error">Enter the SWIFT server username.</div></div>
+            <div class="col-md-3"><label class="form-label" for="swift-auth">Authentication</label>
+              <select id="swift-auth" class="form-select"><option value="password">Password</option><option value="key">SSH private key</option></select></div>
+            <div class="col-md-5" data-swift-auth="password"><label class="form-label" for="swift-password">Password</label>
+              <input id="swift-password" class="form-control" type="password" autocomplete="new-password"></div>
+            <div class="col-md-5" data-swift-auth="key" hidden><label class="form-label" for="swift-passphrase">Key passphrase</label>
+              <input id="swift-passphrase" class="form-control" type="password" autocomplete="new-password" placeholder="Optional"></div>
+            <div class="col-12" data-swift-auth="key" hidden><label class="form-label" for="swift-key">Private key (PEM / OpenSSH)</label>
+              <textarea id="swift-key" class="form-control code-input" rows="3" spellcheck="false"></textarea></div>
+            <div class="col-12">
+              <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="swift-strict"> Enforce host-key verification (known_hosts, recommended for production)</label>
+            </div>
+            <div class="col-12 cc-server-test">
+              <button type="button" class="btn btn-outline-primary btn-sm" id="swift-test">Test SWIFT server</button>
+              <span class="cc-msg" id="swift-msg" role="status"></span>
+            </div>
           </div>
         </div>
 
@@ -493,79 +537,6 @@
         </footer>
       </section>
 
-        <!-- SFTP relay: a separate configuration that copies files from one server to another -->
-        <section class="cc-section info-card cc-relay" id="gw-relay" data-gw-pane="relay" hidden>
-          <header class="cc-section-head">
-            <div>
-              <p class="cc-section-num">Source → Destination</p>
-              <h2>Move message files between two SFTP servers</h2>
-              <p class="muted">Pulls files from a folder on the source server and puts them in a folder on the destination server. This is separate from the gateway settings and does not change them. Files are copied as they are, without screening.</p>
-            </div>
-            <div class="form-check form-switch cc-switch-lg">
-              <input class="form-check-input" type="checkbox" role="switch" id="relay-enabled">
-              <label class="form-check-label" for="relay-enabled">Relay on</label>
-            </div>
-          </header>
-
-          <div class="cc-relay-route">
-            <fieldset class="cc-relay-end" id="relay-source" data-side="source">
-              <legend><span class="cc-relay-badge">1</span> Source server <small>files are taken from here</small></legend>
-            </fieldset>
-            <div class="cc-relay-arrow" aria-hidden="true">
-              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-            </div>
-            <fieldset class="cc-relay-end" id="relay-destination" data-side="destination">
-              <legend><span class="cc-relay-badge">2</span> Destination server <small>files are put here</small></legend>
-            </fieldset>
-          </div>
-
-          <h3 class="cc-sub">Transfer rules</h3>
-          <div class="row g-3">
-            <div class="col-md-5">
-              <label class="form-label" for="relay-pattern">File patterns</label>
-              <input id="relay-pattern" class="form-control font-monospace" type="text" spellcheck="false">
-              <div class="form-text">Comma-separated, e.g. <code>*.fin,*.xml</code>.</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label" for="relay-after">After a file is transferred</label>
-              <select id="relay-after" class="form-select">
-                <option value="delete">Delete it from the source</option>
-                <option value="move">Move it to a done folder on the source</option>
-                <option value="keep">Keep it on the source</option>
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label" for="relay-interval">Check every (s)</label>
-              <input id="relay-interval" class="form-control" type="number" min="5" max="86400">
-            </div>
-            <div class="col-md-5" id="relay-done-wrap" hidden>
-              <label class="form-label" for="relay-done">Done folder on the source</label>
-              <input id="relay-done" class="form-control font-monospace" type="text" spellcheck="false" placeholder="/outbox/DONE">
-            </div>
-            <div class="col-12 d-flex flex-wrap gap-4">
-              <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="relay-auto"> Transfer automatically</label>
-              <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="relay-overwrite"> Replace a file with the same name at the destination</label>
-            </div>
-          </div>
-
-          <div class="cc-gw-table-head">
-            <h3 class="cc-sub">Latest transfers</h3>
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="relay-refresh">Refresh</button>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 cc-gw-table">
-              <thead><tr><th>Time</th><th>File</th><th>Size</th><th>Result</th><th>From</th><th>To</th></tr></thead>
-              <tbody id="relay-history"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
-            </table>
-          </div>
-
-          <footer class="cc-section-foot">
-            <span class="cc-msg" id="relay-msg" role="status"></span>
-            <span class="small muted" id="relay-state"></span>
-            <button type="button" class="btn btn-outline-primary" id="relay-run">Transfer now</button>
-            <button type="button" class="btn btn-primary" id="relay-save">Save relay</button>
-          </footer>
-        </section>
       </section>
       <!-- Oracle Export: automatic sending of screening results to Oracle (moved from /oracle-export) -->
       <section id="panel-oracle" class="cc-panel ox-shell" role="tabpanel" aria-labelledby="tab-oracle" tabindex="-1" hidden>
@@ -897,9 +868,8 @@
   </div>
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
-<script src="/static/js/system-config.js?v=4"></script>
-<script src="/static/js/gateway-ops.js?v=2"></script>
-<script src="/static/js/sftp-relay.js?v=1"></script>
+<script src="/static/js/system-config.js?v=6"></script>
+<script src="/static/js/gateway-ops.js?v=3"></script>
 <script src="/static/js/auth-api.js?v=9"></script>
 <script src="/static/js/workspace.js?v=18"></script>
 </body>

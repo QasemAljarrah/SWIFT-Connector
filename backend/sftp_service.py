@@ -67,6 +67,43 @@ DEFAULT_SFTP_CONFIG: dict[str, Any] = {
     "poll_interval_seconds": 60,
     "archive_retention_enabled": False,
     "archive_retention_days": 90,
+    # Copy of every message delivered from one server to the other (two-server mode, Core server).
+    "transfer_copy_dir": "/var/swift/8_TRANSFERRED",
+    # Optional second server. When enabled, core banking and SWIFT use different SFTP servers:
+    # the connection above is the Core server and this is the SWIFT server (see FOLDER_SERVER).
+    "swift_server": None,  # filled from DEFAULT_SWIFT_SERVER by load_sftp_config
+}
+
+DEFAULT_SWIFT_SERVER: dict[str, Any] = {
+    "enabled": False,
+    "host": "",
+    "port": 22,
+    "auth_mode": "password",
+    "username": "",
+    "password": "",
+    "private_key": "",
+    "private_key_passphrase": "",
+    "strict_host_key": False,
+    "timeout": 30,
+    "hold_dir": "/var/swift/4_ON_HOLD",   # held incoming (SWIFT to Core) messages wait here
+}
+CONNECTION_KEYS = ("host", "port", "auth_mode", "username", "password", "private_key",
+                   "private_key_passphrase", "strict_host_key", "timeout")
+SECRET_KEYS = ("password", "private_key", "private_key_passphrase")
+SECRET_PLACEHOLDERS = ("••••••••", "***")
+
+# Which server holds each folder in two-server mode. With one server, everything is on it ("core").
+FOLDER_SERVER: dict[str, str] = {
+    "input_dir": "core",            # 1_CORE_TO_SWIFT: core banking drops outgoing messages
+    "clean_to_core_dir": "core",    # 3_CLEARED_TO_CORE: cleared incoming messages for core banking
+    "core_hold_dir": "core",        # 4_ON_HOLD: held outgoing messages
+    "blocked_dir": "core",          # 5_REJECTED
+    "error_dir": "core",            # 6_ERRORS
+    "archive_dir": "core",          # 7_ARCHIVE
+    "transfer_copy_dir": "core",    # 8_TRANSFERRED
+    "swift_to_core_dir": "swift",   # 2_SWIFT_TO_CORE: SWIFT drops incoming messages
+    "clean_to_swift_dir": "swift",  # 3_CLEARED_TO_SWIFT: cleared outgoing messages for SWIFT
+    "swift_hold_dir": "swift",      # 4_ON_HOLD on the SWIFT server: held incoming messages
 }
 
 ARCHIVE_RETENTION_MIN_DAYS = 1
@@ -93,7 +130,77 @@ def load_sftp_config(path: Path | None = None) -> dict[str, Any]:
                             config[key] = val
         except Exception as exc:
             logger.warning("Could not read SFTP config from %s: %s", file_path, exc)
+    config["swift_server"] = clean_swift_server(config.get("swift_server"))
     return config
+
+
+def clean_swift_server(raw: Any, current: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Normalise the SWIFT server block. Masked or blank secrets keep ``current``'s value."""
+    base = deepcopy(current) if current else deepcopy(DEFAULT_SWIFT_SERVER)
+    for key in DEFAULT_SWIFT_SERVER:
+        base.setdefault(key, DEFAULT_SWIFT_SERVER[key])
+    raw = raw if isinstance(raw, dict) else {}
+    for key, val in raw.items():
+        if key not in DEFAULT_SWIFT_SERVER or val is None:
+            continue
+        if key in SECRET_KEYS and (val in SECRET_PLACEHOLDERS or val == ""):
+            continue  # keep the saved secret
+        base[key] = val
+    base["enabled"] = bool(base["enabled"])
+    base["host"] = str(base["host"] or "").strip()
+    base["username"] = str(base["username"] or "").strip()
+    base["auth_mode"] = "key" if base["auth_mode"] == "key" else "password"
+    base["strict_host_key"] = bool(base["strict_host_key"])
+    try:
+        base["port"] = min(65535, max(1, int(base["port"])))
+    except (TypeError, ValueError):
+        base["port"] = 22
+    try:
+        base["timeout"] = min(300, max(1, int(base["timeout"])))
+    except (TypeError, ValueError):
+        base["timeout"] = 30
+    base["hold_dir"] = str(base["hold_dir"] or DEFAULT_SWIFT_SERVER["hold_dir"]).strip().rstrip("/") or DEFAULT_SWIFT_SERVER["hold_dir"]
+    for key in SECRET_KEYS:
+        base[key] = str(base[key] or "")
+    return base
+
+
+def two_server_mode(config: dict[str, Any]) -> bool:
+    """True when core banking and SWIFT use different SFTP servers."""
+    server = config.get("swift_server") or {}
+    return bool(server.get("enabled") and str(server.get("host") or "").strip())
+
+
+def swift_connection(config: dict[str, Any]) -> dict[str, Any]:
+    """Connection settings for the SWIFT server, in the shape SFTPClientWrapper expects."""
+    server = clean_swift_server(config.get("swift_server"))
+    return {key: server[key] for key in CONNECTION_KEYS}
+
+
+def gateway_folders(config: dict[str, Any]) -> dict[str, str]:
+    """Every gateway folder by role (see FOLDER_SERVER for the server that holds it)."""
+    root = str(config.get("swift_root_dir") or "/var/swift").rstrip("/")
+    def folder(key: str, suffix: str) -> str:
+        return str(config.get(key) or f"{root}/{suffix}").rstrip("/")
+    core_hold = f"{root}/4_ON_HOLD"
+    swift_hold = clean_swift_server(config.get("swift_server"))["hold_dir"] if two_server_mode(config) else core_hold
+    return {
+        "input_dir": folder("input_dir", "1_CORE_TO_SWIFT"),
+        "swift_to_core_dir": folder("swift_to_core_dir", "2_SWIFT_TO_CORE"),
+        "clean_to_swift_dir": folder("clean_to_swift_dir", "3_CLEARED_TO_SWIFT"),
+        "clean_to_core_dir": folder("clean_to_core_dir", "3_CLEARED_TO_CORE"),
+        "core_hold_dir": core_hold,
+        "swift_hold_dir": swift_hold,
+        "blocked_dir": folder("blocked_dir", "5_REJECTED"),
+        "error_dir": folder("error_dir", "6_ERRORS"),
+        "archive_dir": folder("archive_dir", "7_ARCHIVE"),
+        "transfer_copy_dir": folder("transfer_copy_dir", "8_TRANSFERRED"),
+    }
+
+
+def folder_server(config: dict[str, Any], role: str) -> str:
+    """'core' or 'swift': the server that holds a folder role."""
+    return FOLDER_SERVER.get(role, "core") if two_server_mode(config) else "core"
 
 
 def save_sftp_config(new_config: dict[str, Any], path: Path | None = None) -> dict[str, Any]:
@@ -105,9 +212,13 @@ def save_sftp_config(new_config: dict[str, Any], path: Path | None = None) -> di
 
     merged = deepcopy(existing)
     for key, val in new_config.items():
-        if key in ("password", "private_key") and (val == "••••••••" or val == "***"):
+        if key in SECRET_KEYS and val in SECRET_PLACEHOLDERS:
             continue  # retain existing secret
+        if key == "swift_server":
+            merged[key] = clean_swift_server(val, existing.get("swift_server"))
+            continue
         merged[key] = val
+    merged["swift_server"] = clean_swift_server(merged.get("swift_server"))
 
     # Add explanatory comments when writing to file
     output = {
@@ -136,6 +247,8 @@ def save_sftp_config(new_config: dict[str, Any], path: Path | None = None) -> di
         "poll_interval_seconds": max(5, int(merged.get("poll_interval_seconds", 60))),
         "archive_retention_enabled": bool(merged.get("archive_retention_enabled", False)),
         "archive_retention_days": clamp_retention_days(merged.get("archive_retention_days", 90)),
+        "transfer_copy_dir": str(merged.get("transfer_copy_dir") or DEFAULT_SFTP_CONFIG["transfer_copy_dir"]),
+        "swift_server": merged["swift_server"],
         "_comments": DEFAULT_SFTP_CONFIG.get("_comments", {})
     }
 
@@ -154,13 +267,18 @@ def clamp_retention_days(value: Any) -> int:
 
 
 def mask_sftp_config(config: dict[str, Any]) -> dict[str, Any]:
-    safe = deepcopy(config)
-    safe["has_password"] = bool(safe.get("password"))
-    safe["has_private_key"] = bool(safe.get("private_key"))
-    if safe.get("password"):
-        safe["password"] = "••••••••"
-    if safe.get("private_key"):
-        safe["private_key"] = "••••••••" if len(safe["private_key"]) > 0 else ""
+    def mask(block: dict[str, Any]) -> dict[str, Any]:
+        block["has_password"] = bool(block.get("password"))
+        block["has_private_key"] = bool(block.get("private_key"))
+        block["has_passphrase"] = bool(block.get("private_key_passphrase"))
+        for key in SECRET_KEYS:
+            if block.get(key):
+                block[key] = "••••••••"
+        return block
+
+    safe = mask(deepcopy(config))
+    safe["swift_server"] = mask(clean_swift_server(config.get("swift_server")))
+    safe["two_server_mode"] = two_server_mode(config)
     return safe
 
 
@@ -607,13 +725,143 @@ class SFTPClientWrapper:
             raise RuntimeError("SFTP client not connected")
         self.sftp.remove(remote_path)
 
+    def write_text_file_atomic(self, remote_path: str, content: str) -> None:
+        """Deliver a file so the receiving system never sees it half-written.
+
+        The bytes go to "<name>.part" first (not matched by message file patterns),
+        the size on the server is checked, and only then is it renamed to its name.
+        """
+        if not self.sftp:
+            raise RuntimeError("SFTP client not connected")
+        data = content.encode("utf-8")
+        target_dir = "/".join(remote_path.replace("\\", "/").rstrip("/").split("/")[:-1])
+        if target_dir:
+            self.ensure_dir(target_dir)
+        part_path = f"{remote_path}.part"
+        with self.sftp.file(part_path, "wb") as f:
+            f.write(data)
+        written = self.sftp.stat(part_path).st_size
+        if written != len(data):
+            try:
+                self.sftp.remove(part_path)
+            except (IOError, OSError):
+                pass
+            raise IOError(f"Incomplete upload of {remote_path}: {written} of {len(data)} bytes written")
+        try:
+            self.sftp.posix_rename(part_path, remote_path)   # replaces an existing file in one step
+        except (IOError, OSError):
+            # Server without the posix-rename extension: replace explicitly.
+            try:
+                self.sftp.remove(remote_path)
+            except (IOError, OSError):
+                pass
+            self.sftp.rename(part_path, remote_path)
+
+
+class GatewayServerError(Exception):
+    """A gateway SFTP server could not be reached; ``server`` is 'core' or 'swift'."""
+
+    def __init__(self, server: str, error: Exception):
+        self.server = server
+        self.error = error
+        label = "SWIFT" if server == "swift" else "Core banking"
+        super().__init__(f"{label} SFTP server connection failed: {error}")
+
+
+class GatewayConnections:
+    """SFTP sessions used by the gateway.
+
+    One server: ``core`` and ``swift`` are the same session. Two servers: ``core``
+    is the core-banking server (the main connection settings) and ``swift`` the
+    SWIFT server (``swift_server`` settings). Use ``on(FOLDER_SERVER[role])``.
+    """
+
+    def __init__(self, config: dict[str, Any]):
+        self.config = config
+        self.two_servers = two_server_mode(config)
+        self.core = SFTPClientWrapper(config)
+        self.swift = SFTPClientWrapper(swift_connection(config)) if self.two_servers else self.core
+
+    def connect(self) -> None:
+        """Connect to every server; nothing is moved unless both answer."""
+        try:
+            self.core.connect()
+        except Exception as exc:
+            if not self.two_servers:
+                raise
+            raise GatewayServerError("core", exc) from exc
+        if self.two_servers:
+            try:
+                self.swift.connect()
+            except Exception as exc:
+                self.core.close()
+                raise GatewayServerError("swift", exc) from exc
+
+    def on(self, server: str) -> SFTPClientWrapper:
+        return self.swift if server == "swift" else self.core
+
+    def deliver(self, server: str, remote_path: str, content: str) -> None:
+        """Write a cleared message into a delivery folder (safe write between servers)."""
+        if self.two_servers:
+            self.on(server).write_text_file_atomic(remote_path, content)
+        else:
+            self.on(server).write_text_file(remote_path, content)
+
+    def keep_transfer_copy(self, filename: str, content: str) -> str | None:
+        """Two-server mode: keep a copy of a message delivered to the other server (Core server)."""
+        if not self.two_servers:
+            return None
+        path = f"{gateway_folders(self.config)['transfer_copy_dir']}/{filename}"
+        try:
+            self.core.write_text_file(path, content)
+            return path
+        except Exception as exc:
+            logger.warning("Could not keep the transfer copy of %s: %s", filename, exc)
+            return None
+
+    def close(self) -> None:
+        self.core.close()
+        if self.two_servers:
+            self.swift.close()
+
 
 # ── Testing Connection & Verification ─────────────────────────────────────────
 
-def check_sftp_connection(config: dict[str, Any]) -> dict[str, Any]:
-    wrapper = SFTPClientWrapper(config)
+def server_directories(config: dict[str, Any], server: str) -> dict[str, str]:
+    """Folders that live on one server in two-server mode ('core' or 'swift')."""
+    folders = gateway_folders(config)
+    if server == "swift":
+        return {
+            "swift_to_core_dir": folders["swift_to_core_dir"],
+            "clean_to_swift_dir": folders["clean_to_swift_dir"],
+            "hold_dir": clean_swift_server(config.get("swift_server"))["hold_dir"],
+        }
+    return {
+        "input_dir": folders["input_dir"],
+        "clean_to_core_dir": folders["clean_to_core_dir"],
+        "hold_dir": folders["core_hold_dir"],
+        "blocked_dir": folders["blocked_dir"],
+        "error_dir": folders["error_dir"],
+        "archive_dir": folders["archive_dir"],
+        "transfer_copy_dir": folders["transfer_copy_dir"],
+    }
+
+
+def check_sftp_connection(config: dict[str, Any], server: str | None = None) -> dict[str, Any]:
+    """Connect and check the folders. ``server``: None (one-server setup), 'core' or 'swift'."""
+    connection = swift_connection(config) if server == "swift" else config
+    wrapper = SFTPClientWrapper(connection)
     try:
         wrapper.connect()
+        if server in ("core", "swift"):
+            label = "SWIFT" if server == "swift" else "Core banking"
+            directory_status = {key: {"path": path, "exists": wrapper.dir_exists(path)}
+                                for key, path in server_directories(config, server).items() if path}
+            return {
+                "success": True, "server": server,
+                "message": f"Connected to the {label} SFTP server {connection.get('host')}:{connection.get('port')}",
+                "directories": directory_status,
+            }
         # Verify configured directories
         dirs_to_check = {
             "input_dir": config.get("input_dir", "/var/swift/1_CORE_TO_SWIFT"),
@@ -698,13 +946,23 @@ def sftp_health(config: dict[str, Any], poller: Any = None) -> dict[str, Any]:
     if not config.get("host") or not config.get("username"):
         return {**base, "state": "bad", "value": "Not set up", "detail": "Enter the SFTP host and username"}
 
+    two_servers = two_server_mode(config)
+    swift = clean_swift_server(config.get("swift_server"))
+    if two_servers:
+        base["two_server_mode"] = True
+        base["swift_host"] = swift["host"]
+        if not swift["username"]:
+            return {**base, "state": "bad", "value": "Not set up", "detail": "Enter the SWIFT server username"}
+
     probe = dict(config)
     probe["timeout"] = min(float(config.get("timeout", 30) or 30), HEALTH_CONNECT_TIMEOUT)
     started = time.perf_counter()
-    result = check_sftp_connection(probe)
+    result = check_sftp_connection(probe, "core") if two_servers else check_sftp_connection(probe)
     latency = round((time.perf_counter() - started) * 1000)
     if not result.get("success"):
         reason = friendly_sftp_error(result.get("message", ""), config)
+        if two_servers:
+            reason = f"Core banking server: {reason}"
         return {**base, "state": "bad", "value": "Not connected", "detail": reason,
                 "error": result.get("message"), "issues": [reason]}
 
@@ -715,7 +973,23 @@ def sftp_health(config: dict[str, Any], poller: Any = None) -> dict[str, Any]:
     if dirs.get("input_dir") and not dirs["input_dir"].get("exists"):
         state = "bad"
         issues.append(f"Inbox folder {dirs['input_dir']['path']} is missing")
-    elif missing:
+
+    if two_servers:
+        swift_probe = {**config, "swift_server": {**swift, "timeout": min(swift["timeout"], HEALTH_CONNECT_TIMEOUT)}}
+        swift_result = check_sftp_connection(swift_probe, "swift")
+        if not swift_result.get("success"):
+            reason = f"SWIFT server: {friendly_sftp_error(swift_result.get('message', ''), swift)}"
+            return {**base, "state": "bad", "value": "SWIFT server not connected", "detail": reason,
+                    "error": swift_result.get("message"), "issues": [reason, *issues], "connected": True,
+                    "latency_ms": latency, "missing_dirs": missing}
+        swift_dirs = swift_result.get("directories") or {}
+        missing += [f"SWIFT:{info['path']}" for info in swift_dirs.values() if not info.get("exists")]
+        inbox = swift_dirs.get("swift_to_core_dir")
+        if inbox and not inbox.get("exists"):
+            state = "bad"
+            issues.append(f"SWIFT server inbox folder {inbox['path']} is missing")
+
+    if state == "ok" and missing:
         state = "warn"
         issues.append(f"{len(missing)} working folder(s) missing")
 
@@ -738,12 +1012,16 @@ def sftp_health(config: dict[str, Any], poller: Any = None) -> dict[str, Any]:
         if state == "ok":
             state = "warn"
             issues.append("Files are only picked up when someone clicks Sync now")
-    detail = issues[0] if issues else f"{config.get('host')} answered in {latency} ms"
+    answered = (f"Core ({config.get('host')}) and SWIFT ({swift['host']}) servers answered" if two_servers
+                else f"{config.get('host')} answered")
+    detail = issues[0] if issues else f"{answered} in {latency} ms"
     return {**base, "state": state, "value": value, "detail": detail, "connected": True,
             "latency_ms": latency, "missing_dirs": missing, "issues": issues}
 
 
 def ensure_remote_directories(config: dict[str, Any]) -> dict[str, Any]:
+    if two_server_mode(config):
+        return _ensure_two_server_directories(config)
     wrapper = SFTPClientWrapper(config)
     try:
         wrapper.connect()
@@ -767,6 +1045,34 @@ def ensure_remote_directories(config: dict[str, Any]) -> dict[str, Any]:
         return {"success": False, "message": str(exc), "directories": {}}
     finally:
         wrapper.close()
+
+
+def _ensure_two_server_directories(config: dict[str, Any]) -> dict[str, Any]:
+    """Create each folder on the server that holds it (Core banking or SWIFT)."""
+    connections = GatewayConnections(config)
+    try:
+        connections.connect()
+    except GatewayServerError as exc:
+        return {"success": False, "message": str(exc), "directories": {}}
+    try:
+        results: dict[str, Any] = {}
+        failed = []
+        for server in ("core", "swift"):
+            wrapper = connections.on(server)
+            for path in dict.fromkeys(server_directories(config, server).values()):
+                created = wrapper.ensure_dir(path)
+                exists = wrapper.dir_exists(path)
+                results[f"{server}:{path}"] = {"server": server, "path": path,
+                                               "created_or_verified": created, "exists": exists}
+                if not exists:
+                    failed.append(f"{'SWIFT' if server == 'swift' else 'Core'}:{path}")
+        message = ("All folders exist on the Core banking and SWIFT servers." if not failed
+                   else f"Could not create: {', '.join(failed)}")
+        return {"success": not failed, "message": message, "directories": results}
+    except Exception as exc:
+        return {"success": False, "message": str(exc), "directories": {}}
+    finally:
+        connections.close()
 
 
 # ── History Tracker ────────────────────────────────────────────────────────────
@@ -866,23 +1172,42 @@ def route_held_record(record_id: str, action: str, decided_by: str, extra: dict[
         if record is None or record.get("review_state") != "PENDING":
             raise LookupError("Pending SFTP review was not found")
         config = config or load_sftp_config()
-        root = str(config.get("swift_root_dir") or "/var/swift").rstrip("/")
+        folders = gateway_folders(config)
         filename = Path(str(record.get("filename", ""))).name
-        hold_path = f"{root}/4_ON_HOLD/{filename}"
-        target_dir = (str(record.get("clean_destination_dir") or config.get("clean_to_core_dir") or f"{root}/3_CLEARED_TO_CORE")
-                      if action == "release" else str(config.get("blocked_dir") or f"{root}/5_REJECTED"))
-        target_path = f"{target_dir.rstrip('/')}/{filename}"
-        wrapper = SFTPClientWrapper(config)
+        # Held on the server it came from. Records from a one-server setup carry no
+        # hold_server: their file is on the main (core) server.
+        hold_server = record.get("hold_server") or "core"
+        hold_dir = (clean_swift_server(config.get("swift_server"))["hold_dir"] if hold_server == "swift"
+                    else folders["core_hold_dir"])
+        hold_path = f"{hold_dir}/{filename}"
+        if action == "release":
+            target_dir = str(record.get("clean_destination_dir") or folders["clean_to_core_dir"]).rstrip("/")
+            target_server = record.get("clean_destination_server") or (
+                "swift" if two_server_mode(config) and target_dir == folders["clean_to_swift_dir"] else "core")
+        else:
+            target_dir, target_server = folders["blocked_dir"], "core"
+        target_path = f"{target_dir}/{filename}"
+        connections = GatewayConnections(config)
+        changes: dict[str, Any] = {}
         try:
-            wrapper.connect()
-            content = wrapper.read_text_file(hold_path)
-            wrapper.ensure_dir(target_dir)
-            wrapper.write_text_file(target_path, content)
-            wrapper.delete_file(hold_path)
+            connections.connect()
+            content = connections.on(hold_server).read_text_file(hold_path)
+            connections.on(target_server).ensure_dir(target_dir)
+            if action == "release":
+                connections.deliver(target_server, target_path, content)
+                if connections.two_servers and target_server != hold_server:
+                    copy_path = connections.keep_transfer_copy(filename, content)
+                    if copy_path:
+                        changes["transfer_copy_path"] = copy_path
+            else:
+                connections.on(target_server).write_text_file(target_path, content)
+            connections.on(hold_server).delete_file(hold_path)
         finally:
-            wrapper.close()
+            connections.close()
+        if connections.two_servers:
+            changes["dest_server"] = target_server
         return tracker.update_record(record_id, {
-            **(extra or {}),
+            **(extra or {}), **changes,
             "status": "CLEAN" if action == "release" else "BLOCKED", "review_state": "DECIDED",
             "review_action": action.upper(), "decided_by": decided_by,
             "dest_path": target_path, "reviewed_at": time.time(),
@@ -1063,50 +1388,60 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
     if not sftp_cfg.get("enabled", True):
         return {"success": False, "message": "SFTP integration is disabled in configuration."}
 
-    swift_root = str(sftp_cfg.get("swift_root_dir") or "/var/swift").rstrip("/")
-    input_dir = (sftp_cfg.get("input_dir") or f"{swift_root}/1_CORE_TO_SWIFT").rstrip("/")
-    blocked_dir = (sftp_cfg.get("blocked_dir") or f"{swift_root}/5_REJECTED").rstrip("/")
-    error_dir = (sftp_cfg.get("error_dir") or f"{swift_root}/6_ERRORS").rstrip("/")
-    archive_dir = (sftp_cfg.get("archive_dir") or f"{swift_root}/7_ARCHIVE").rstrip("/")
-    outbound_dir = (sftp_cfg.get("swift_to_core_dir") or f"{swift_root}/2_SWIFT_TO_CORE").rstrip("/")
-    clean_to_swift_dir = (sftp_cfg.get("clean_to_swift_dir") or f"{swift_root}/3_CLEARED_TO_SWIFT").rstrip("/")
-    clean_to_core_dir = (sftp_cfg.get("clean_to_core_dir") or f"{swift_root}/3_CLEARED_TO_CORE").rstrip("/")
-    hold_dir = f"{swift_root}/4_ON_HOLD"
+    folders = gateway_folders(sftp_cfg)
+    input_dir = folders["input_dir"]
+    blocked_dir = folders["blocked_dir"]
+    error_dir = folders["error_dir"]
+    archive_dir = folders["archive_dir"]
+    outbound_dir = folders["swift_to_core_dir"]
+    clean_to_swift_dir = folders["clean_to_swift_dir"]
+    clean_to_core_dir = folders["clean_to_core_dir"]
     patterns = [p.strip() for p in sftp_cfg.get("file_pattern", "*.txt,*.fin,*.swift,*.mt").split(",") if p.strip()]
     delete_processed = bool(sftp_cfg.get("delete_after_processing", True))
     screening_mode = sftp_cfg.get("screening_mode", "auto")
 
-    wrapper = SFTPClientWrapper(sftp_cfg)
+    # One server: core and swift are the same session. Two servers: core banking
+    # and SWIFT each have their own (see FOLDER_SERVER for which folder is where).
+    connections = GatewayConnections(sftp_cfg)
+    two_servers = connections.two_servers
+    wrapper = connections.core
+    server_of = lambda role: folder_server(sftp_cfg, role)
     try:
         # Off the event loop: a dead server must not freeze the web app for the connect timeout.
-        await asyncio.to_thread(wrapper.connect)
+        await asyncio.to_thread(connections.connect)
     except Exception as exc:
-        msg = f"SFTP connection failed: {exc}"
+        msg = str(exc) if isinstance(exc, GatewayServerError) else f"SFTP connection failed: {exc}"
         logger.error(msg)
         return {"success": False, "message": msg, "files_processed": 0}
 
     try:
         # Check if input directory exists
         if not wrapper.dir_exists(input_dir):
-            msg = f"Input directory '{input_dir}' does not exist on SFTP server."
+            where = "the Core banking SFTP server" if two_servers else "SFTP server"
+            msg = f"Input directory '{input_dir}' does not exist on {where}."
             logger.warning(msg)
             return {"success": False, "message": msg, "files_processed": 0}
 
-        # Ensure destination directories exist
-        wrapper.ensure_dir(blocked_dir)
-        for directory in (error_dir, archive_dir, clean_to_swift_dir, clean_to_core_dir, hold_dir):
-            wrapper.ensure_dir(directory)
+        # Ensure destination directories exist (each on the server that holds it)
+        connections.on(server_of("blocked_dir")).ensure_dir(blocked_dir)
+        hold_roles = ("core_hold_dir", "swift_hold_dir") if two_servers else ("core_hold_dir",)
+        for role in ("error_dir", "archive_dir", "clean_to_swift_dir", "clean_to_core_dir", *hold_roles):
+            connections.on(server_of(role)).ensure_dir(folders[role])
+        if two_servers:
+            connections.core.ensure_dir(folders["transfer_copy_dir"])
 
         # Poll both directions: Core to SWIFT and SWIFT to Core.
-        source_dirs = [(input_dir, "CORE_TO_SWIFT"), (outbound_dir, "SWIFT_TO_CORE")]
+        source_dirs = [(input_dir, "CORE_TO_SWIFT", server_of("input_dir")),
+                       (outbound_dir, "SWIFT_TO_CORE", server_of("swift_to_core_dir"))]
         file_list = []
         existing_source_dirs = []
-        for source_dir, source_flow in source_dirs:
-            if not wrapper.dir_exists(source_dir):
+        for source_dir, source_flow, source_server in source_dirs:
+            source = connections.on(source_server)
+            if not source.dir_exists(source_dir):
                 continue
             existing_source_dirs.append(source_dir)
-            for file_info in wrapper.list_files(source_dir, patterns):
-                file_list.append({**file_info, "source_flow": source_flow})
+            for file_info in source.list_files(source_dir, patterns):
+                file_list.append({**file_info, "source_flow": source_flow, "source_server": source_server})
         if not existing_source_dirs:
             msg = f"Neither SFTP input directory exists: {input_dir}, {outbound_dir}"
             logger.warning(msg)
@@ -1133,8 +1468,10 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
             source_path = file_info["path"]
             raw_content: str | None = None
             try:
-                # Read SWIFT message
-                raw_content = wrapper.read_text_file(source_path)
+                # Read SWIFT message from the server it arrived on
+                source_server = file_info["source_server"]
+                source = connections.on(source_server)
+                raw_content = source.read_text_file(source_path)
                 message_type = detect_message_type(raw_content)
                 message_direction = detect_message_direction(raw_content)
                 message_io = detect_message_io(raw_content)
@@ -1142,6 +1479,10 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
                 clean_delivery_dir = clean_to_core_dir if source_flow == "SWIFT_TO_CORE" else (
                     clean_to_swift_dir if message_direction == "TO_SWIFT" else clean_to_core_dir
                 )
+                clean_delivery_server = server_of("clean_to_swift_dir" if clean_delivery_dir == clean_to_swift_dir
+                                                  else "clean_to_core_dir")
+                # Held messages wait on the server they came from.
+                hold_dir = folders["swift_hold_dir"] if source_server == "swift" else folders["core_hold_dir"]
 
                 # Screen message
                 screening_report = await screen_message_backend(raw_content, message_type, app_state, screening_mode)
@@ -1149,15 +1490,15 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
 
                 # Determine destination
                 if status == "CLEAN":
-                    target_dir = clean_delivery_dir
+                    target_dir, target_server = clean_delivery_dir, clean_delivery_server
                     clean_count += 1
                 elif status == "BLOCKED":
-                    target_dir = hold_dir
+                    target_dir, target_server = hold_dir, source_server
                     pending_count += 1
                 elif status == "ON_HOLD":
-                    target_dir = hold_dir
+                    target_dir, target_server = hold_dir, source_server
                 else:
-                    target_dir = error_dir or blocked_dir
+                    target_dir, target_server = (error_dir or blocked_dir), "core"
                     error_count += 1
 
                 dest_path = f"{target_dir}/{filename}"
@@ -1166,16 +1507,23 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
                 if archive_dir:
                     archive_path = f"{archive_dir}/{filename}"
                     try:
-                        wrapper.write_text_file(archive_path, raw_content)
+                        connections.on(server_of("archive_dir")).write_text_file(archive_path, raw_content)
                     except Exception as arch_err:
                         logger.warning("Could not archive %s: %s", filename, arch_err)
 
-                # Write to destination directory
-                wrapper.write_text_file(dest_path, raw_content)
+                # Write to destination directory: a cleared message is delivered
+                # (safe write when it goes to the other server).
+                transfer_copy_path = None
+                if status == "CLEAN":
+                    connections.deliver(target_server, dest_path, raw_content)
+                    if two_servers and target_server != source_server:
+                        transfer_copy_path = connections.keep_transfer_copy(filename, raw_content)
+                else:
+                    connections.on(target_server).write_text_file(dest_path, raw_content)
                 # Delete from inbox if requested
                 if delete_processed:
                     try:
-                        wrapper.delete_file(source_path)
+                        source.delete_file(source_path)
                     except Exception as del_err:
                         logger.warning("Could not delete processed file %s: %s", source_path, del_err)
 
@@ -1199,6 +1547,14 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
                     "review_state": "PENDING" if status == "BLOCKED" else None,
                     "size": file_info["size"]
                 }
+                if two_servers:
+                    item_record.update({
+                        "source_server": source_server,
+                        "dest_server": target_server,
+                        "clean_destination_server": clean_delivery_server,
+                        "hold_server": source_server if status in ("BLOCKED", "ON_HOLD") else None,
+                        "transfer_copy_path": transfer_copy_path,
+                    })
                 history_tracker.add_record(item_record)
                 processed_items.append(item_record)
 
@@ -1234,12 +1590,15 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
                     "summary": f"Processing exception: {file_exc}",
                     "size": file_info.get("size", 0)
                 }
+                if two_servers:
+                    err_record["source_server"] = file_info.get("source_server")
                 if error_dir:
                     try:
-                        raw_c = wrapper.read_text_file(source_path)
-                        wrapper.write_text_file(f"{error_dir}/{filename}", raw_c)
+                        source = connections.on(file_info.get("source_server", "core"))
+                        raw_c = source.read_text_file(source_path)
+                        connections.on(server_of("error_dir")).write_text_file(f"{error_dir}/{filename}", raw_c)
                         if delete_processed:
-                            wrapper.delete_file(source_path)
+                            source.delete_file(source_path)
                     except Exception:
                         pass
                 history_tracker.add_record(err_record)
@@ -1258,7 +1617,7 @@ async def sync_sftp_inbox(app_state: Any, config: dict[str, Any] | None = None) 
         }
 
     finally:
-        wrapper.close()
+        connections.close()
 
 
 # ── Archive retention ─────────────────────────────────────────────────────────

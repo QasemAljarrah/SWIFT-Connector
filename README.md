@@ -12,9 +12,26 @@ The Configuration page lets you select the MT API mode: the authenticated AML AP
 
 MT screening persistence uses the existing PostgreSQL tables in `PGSCHEMA` (default `public`) and does not issue DDL. Set `database.connection_string` and `database.schema` in `config/app_config.json` (or from the Database tab in Configuration); defaults are localhost:5432, database `swift_screening`, user `swift_app`. The database role needs `USAGE` on the schema, `SELECT/INSERT/UPDATE` on the five existing SWIFT tables, and sequence usage for their identity columns. Each exact message is stored once by SHA-256; each screening execution creates a new result row, preserving prior results. `/api/aml/screen-mt` stores the original MT message, ordered raw field values/options, result, detections, and history around the existing AML request. `/api/mt-messages/{message_id}` retrieves a stored message with its fields, all screening executions/detections, and history.
 
-## SFTP relay (Source → Destination)
+## Core banking and SWIFT on two SFTP servers
 
-System Configuration → Secure Transfer Gateway → **Source → Destination** copies message files from a folder on one SFTP server to a folder on another. It is a separate configuration (`config/sftp_relay_config.json`, history in `data/sftp_relay_history.json`) and never reads or changes the gateway settings in `config/sftp_config.json`. Files are copied as they are, without screening: each one is written as `<name>.part`, size-checked, renamed, and only then deleted from the source, moved to a done folder or kept. Files that already exist at the destination are skipped unless *Replace* is on. Routes: `GET/POST /api/sftp-relay/config`, `POST /api/sftp-relay/test`, `POST /api/sftp-relay/run`, `GET /api/sftp-relay/history` (settings need *settings.manage*; runs and history also *sftp.operate*).
+System Configuration → Secure Transfer Gateway → Settings → **Server layout → Two SFTP servers**.
+The main connection is then the **Core banking server**, and a second **SWIFT server** is configured
+below it (stored as `swift_server` in `config/sftp_config.json`). Every message is screened before
+it crosses to the other server:
+
+| Folder | Server |
+|---|---|
+| `1_CORE_TO_SWIFT` (outgoing inbox), `3_CLEARED_TO_CORE` | Core banking |
+| `2_SWIFT_TO_CORE` (incoming inbox), `3_CLEARED_TO_SWIFT` | SWIFT |
+| `4_ON_HOLD` | Both: a held message waits on the server it came from; on release it is delivered to the other server |
+| `5_REJECTED`, `6_ERRORS`, `7_ARCHIVE`, `8_TRANSFERRED` (copy of every message delivered across) | Core banking |
+
+* Delivery to the other server is safe: the file is written as `<name>.part`, its size is checked,
+  and only then is it renamed (receiving systems never see a half-written file) and removed from the inbox.
+* If either server cannot be reached, nothing is moved; files stay in their inbox until the next poll.
+* **Verify & create folders** creates each folder on the server that holds it; the health check and
+  **Test Core banking server** / **Test SWIFT server** report each server separately.
+* With **One SFTP server** (the default) the gateway works exactly as before.
 
 ## Decision from BankBI
 

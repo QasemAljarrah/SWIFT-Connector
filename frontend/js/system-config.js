@@ -341,16 +341,24 @@ $('db-test').addEventListener('click', event => withBusy(event.currentTarget, as
 // =============================================================================
 // 04 · SFTP connector
 // =============================================================================
+// server: which SFTP server holds the folder when core banking and SWIFT use two servers.
+// two: the folder exists only in the two-server layout. nested: saved inside swift_server.
 const FOLDERS = [
-  { key: 'input_dir', num: '1', name: 'Core to SWIFT', help: 'Inbound from core banking; polled.', tone: 'in', suffix: '1_CORE_TO_SWIFT' },
-  { key: 'swift_to_core_dir', num: '2', name: 'SWIFT to Core', help: 'Inbound from SWIFT; polled.', tone: 'in', suffix: '2_SWIFT_TO_CORE' },
-  { key: 'clean_to_swift_dir', num: '3', name: 'Cleared to SWIFT', help: 'Clean outgoing (I) messages.', tone: 'clear', suffix: '3_CLEARED_TO_SWIFT' },
-  { key: 'clean_to_core_dir', num: '3', name: 'Cleared to Core', help: 'Clean incoming (O) messages.', tone: 'clear', suffix: '3_CLEARED_TO_CORE' },
-  { key: '__hold', num: '4', name: 'On hold', help: 'Hits waiting for a Case Results decision. Always under the root.', tone: 'hold', suffix: '4_ON_HOLD', readonly: true },
-  { key: 'blocked_dir', num: '5', name: 'Rejected', help: 'Blocked after review.', tone: 'bad', suffix: '5_REJECTED' },
-  { key: 'error_dir', num: '6', name: 'Errors', help: 'Unreadable files and failures.', tone: 'bad', suffix: '6_ERRORS' },
-  { key: 'archive_dir', num: '7', name: 'Archive', help: 'Copy of every original file.', tone: 'neutral', suffix: '7_ARCHIVE' },
+  { key: 'input_dir', num: '1', name: 'Core to SWIFT', help: 'Inbound from core banking; polled.', tone: 'in', suffix: '1_CORE_TO_SWIFT', server: 'core' },
+  { key: 'swift_to_core_dir', num: '2', name: 'SWIFT to Core', help: 'Inbound from SWIFT; polled.', tone: 'in', suffix: '2_SWIFT_TO_CORE', server: 'swift' },
+  { key: 'clean_to_swift_dir', num: '3', name: 'Cleared to SWIFT', help: 'Clean outgoing (I) messages.', tone: 'clear', suffix: '3_CLEARED_TO_SWIFT', server: 'swift' },
+  { key: 'clean_to_core_dir', num: '3', name: 'Cleared to Core', help: 'Clean incoming (O) messages.', tone: 'clear', suffix: '3_CLEARED_TO_CORE', server: 'core' },
+  { key: '__hold', num: '4', name: 'On hold', help: 'Hits waiting for a Case Results decision. Always under the root.', tone: 'hold', suffix: '4_ON_HOLD', readonly: true, server: 'core' },
+  { key: 'swift_hold', num: '4', name: 'On hold (SWIFT server)', help: 'Held incoming messages wait here for a decision.', tone: 'hold', suffix: '4_ON_HOLD', server: 'swift', two: true, nested: true },
+  { key: 'blocked_dir', num: '5', name: 'Rejected', help: 'Blocked after review.', tone: 'bad', suffix: '5_REJECTED', server: 'core' },
+  { key: 'error_dir', num: '6', name: 'Errors', help: 'Unreadable files and failures.', tone: 'bad', suffix: '6_ERRORS', server: 'core' },
+  { key: 'archive_dir', num: '7', name: 'Archive', help: 'Copy of every original file.', tone: 'neutral', suffix: '7_ARCHIVE', server: 'core' },
+  { key: 'transfer_copy_dir', num: '8', name: 'Transferred copies', help: 'Copy of every message delivered to the other server.', tone: 'neutral', suffix: '8_TRANSFERRED', server: 'core', two: true },
 ];
+const SERVER_LABEL = { core: 'Core banking server', swift: 'SWIFT server' };
+let swiftHasPassword = false;
+let swiftHasKey = false;
+const twoServers = () => $('sftp-topology-two').checked;
 let sftpHasPassword = false;
 let sftpHasKey = false;
 
@@ -374,7 +382,12 @@ function renderFolders() {
     input.readOnly = Boolean(folder.readonly);
     const help = document.createElement('small');
     help.textContent = folder.help;
-    card.append(num, label, input, help);
+    const server = document.createElement('span');
+    server.className = 'cc-folder-server';
+    server.dataset.server = folder.server;
+    server.textContent = SERVER_LABEL[folder.server];
+    if (folder.two) card.dataset.two = '';
+    card.append(num, label, server, input, help);
     root.append(card);
   }
 }
@@ -399,7 +412,20 @@ function sftpPayload() {
     archive_retention_enabled: $('sftp-retention-on').checked,
     archive_retention_days: retentionDays(),
   };
-  for (const folder of FOLDERS) if (!folder.readonly) payload[folder.key] = $(`folder-${folder.key}`).value.trim();
+  for (const folder of FOLDERS) if (!folder.readonly && !folder.nested) payload[folder.key] = $(`folder-${folder.key}`).value.trim();
+  payload.swift_server = {
+    enabled: twoServers(),
+    host: $('swift-host').value.trim(),
+    port: Number($('swift-port').value) || 22,
+    timeout: Number($('swift-timeout').value) || 30,
+    username: $('swift-username').value.trim(),
+    auth_mode: $('swift-auth').value,
+    strict_host_key: $('swift-strict').checked,
+    hold_dir: $('folder-swift_hold').value.trim() || `${sftpRoot()}/4_ON_HOLD`,
+  };
+  if ($('swift-password').value) payload.swift_server.password = $('swift-password').value;
+  if ($('swift-key').value.trim()) payload.swift_server.private_key = $('swift-key').value.trim();
+  if ($('swift-passphrase').value) payload.swift_server.private_key_passphrase = $('swift-passphrase').value;
   if ($('sftp-password').value) payload.password = $('sftp-password').value;
   if ($('sftp-key').value.trim()) payload.private_key = $('sftp-key').value.trim();
   if ($('sftp-passphrase').value) payload.private_key_passphrase = $('sftp-passphrase').value;
@@ -490,6 +516,59 @@ async function runRetention(dryRun) {
   } catch (error) { setMsg('sftp-retention', error.message, 'err'); }
 }
 
+// ── Two-server layout (core banking and SWIFT on different SFTP servers) ──
+function updateTopology() {
+  const two = twoServers();
+  $('sftp-swift-block').hidden = !two;
+  $('sftp-route-steps').hidden = !two;
+  $('sftp-core-title').textContent = two ? 'Core banking SFTP server' : 'SSH endpoint & authentication';
+  document.querySelector('label[for="sftp-root"]').textContent = two ? 'Core banking server root folder' : 'SWIFT root folder';
+  $('sftp-apply-root').textContent = two ? 'Fill Core server folders from root' : 'Fill all folders from root';
+  $('sftp-test').textContent = two ? 'Test Core banking server' : 'Test SSH handshake';
+  $('sftp-folders').classList.toggle('two-servers', two);
+  document.querySelectorAll('#sftp-folders [data-two]').forEach(card => { card.hidden = !two; });
+  const hold = FOLDERS.find(folder => folder.key === '__hold');
+  document.querySelector('label[for="folder-__hold"]').textContent = two ? 'On hold (Core banking server)' : hold.name;
+  if (!two) ['swift-host', 'swift-username'].forEach(id => setInvalid(id, false));
+}
+
+function updateSwiftAuth() {
+  const mode = $('swift-auth').value;
+  document.querySelectorAll('[data-swift-auth]').forEach(node => { node.hidden = node.dataset.swiftAuth !== mode; });
+  $('swift-password').placeholder = swiftHasPassword ? '•••••••• saved · leave blank to keep' : 'Enter password';
+  $('swift-key').placeholder = swiftHasKey ? 'A key is saved · leave blank to keep' : '-----BEGIN OPENSSH PRIVATE KEY-----';
+}
+
+// Inline validation: mark the field and show its message (linked with aria-describedby).
+function setInvalid(id, invalid) {
+  const input = $(id);
+  input.classList.toggle('is-invalid', invalid);
+  input.setAttribute('aria-invalid', String(invalid));
+}
+
+function validateSwiftServer() {
+  if (!twoServers()) return true;
+  let first = null;
+  for (const id of ['swift-host', 'swift-username']) {
+    const missing = !$(id).value.trim();
+    setInvalid(id, missing);
+    if (missing && !first) first = $(id);
+  }
+  first?.focus();
+  return !first;
+}
+
+async function testSwiftServer() {
+  if (!validateSwiftServer()) { setMsg('swift', 'Enter the host and username first.', 'err'); return; }
+  setMsg('swift', 'Connecting to the SWIFT server…', 'busy');
+  try {
+    const result = await send('/api/sftp/test', 'POST', { ...sftpPayload(), server: 'swift' });
+    const missing = Object.values(result.directories || {}).filter(dir => !dir.exists).map(dir => dir.path);
+    const note = result.success && missing.length ? ` Missing folders: ${missing.join(', ')} (use “Verify & create folders” after saving).` : '';
+    setMsg('swift', (result.message || (result.success ? 'Connected.' : 'Connection failed.')) + note, result.success ? (missing.length ? '' : 'ok') : 'err');
+  } catch (error) { setMsg('swift', error.message, 'err'); }
+}
+
 async function loadSftp() {
   const data = await api('/api/sftp/config');
   const config = data.config || {};
@@ -503,8 +582,24 @@ async function loadSftp() {
   $('sftp-auth').value = config.auth_mode || 'password';
   $('sftp-strict').checked = Boolean(config.strict_host_key);
   $('sftp-root').value = config.swift_root_dir || '/var/swift';
-  for (const folder of FOLDERS) if (!folder.readonly) $(`folder-${folder.key}`).value = config[folder.key] || `${sftpRoot()}/${folder.suffix}`;
+  for (const folder of FOLDERS) if (!folder.readonly && !folder.nested) $(`folder-${folder.key}`).value = config[folder.key] || `${sftpRoot()}/${folder.suffix}`;
   updateHoldFolder();
+  const swift = config.swift_server || {};
+  swiftHasPassword = Boolean(swift.has_password);
+  swiftHasKey = Boolean(swift.has_private_key);
+  $(swift.enabled ? 'sftp-topology-two' : 'sftp-topology-one').checked = true;
+  $('swift-host').value = swift.host || '';
+  $('swift-port').value = swift.port || 22;
+  $('swift-timeout').value = swift.timeout || 30;
+  $('swift-username').value = swift.username || '';
+  $('swift-auth').value = swift.auth_mode || 'password';
+  $('swift-strict').checked = Boolean(swift.strict_host_key);
+  $('folder-swift_hold').value = swift.hold_dir || `${sftpRoot()}/4_ON_HOLD`;
+  $('swift-password').value = '';
+  $('swift-key').value = '';
+  $('swift-passphrase').value = '';
+  updateSwiftAuth();
+  updateTopology();
   $('sftp-pattern').value = config.file_pattern || '*.txt,*.fin,*.swift,*.mt,*.xml';
   $('sftp-interval').value = config.poll_interval_seconds || 60;
   $('sftp-autopoll').checked = Boolean(config.auto_poll);
@@ -527,6 +622,7 @@ async function saveSftp() {
     const payload = sftpPayload();
     if (!payload.host) throw new Error('Enter the SFTP host.');
     if (!payload.input_dir || !payload.blocked_dir) throw new Error('The Core to SWIFT and Rejected folders are required.');
+    if (!validateSwiftServer()) throw new Error('Complete the SWIFT server settings, or choose “One SFTP server”.');
     const saved = await send('/api/sftp/config', 'POST', payload);
     await loadSftp();
     setMsg('sftp', `Saved. Automatic polling is ${saved.auto_poll_running ? 'running' : 'stopped'}.`, 'ok');
@@ -538,11 +634,19 @@ async function saveSftp() {
 registerSection('sftp', 'Secure Transfer Gateway', sftpSnapshot, saveSftp);
 renderFolders();
 $('sftp-auth').addEventListener('change', updateAuthMode);
+document.querySelectorAll('input[name="sftp-topology"]').forEach(radio => radio.addEventListener('change', () => { updateTopology(); refreshDirty(); }));
+$('swift-auth').addEventListener('change', updateSwiftAuth);
+['swift-host', 'swift-username'].forEach(id => $(id).addEventListener('input', () => { if ($(id).value.trim()) setInvalid(id, false); }));
+$('swift-test').addEventListener('click', event => withBusy(event.currentTarget, testSwiftServer));
 $('sftp-pattern').addEventListener('input', updatePatternHint);
 $('sftp-root').addEventListener('input', updateHoldFolder);
 $('sftp-apply-root').addEventListener('click', () => {
   const root = sftpRoot();
-  for (const folder of FOLDERS) if (!folder.readonly) $(`folder-${folder.key}`).value = `${root}/${folder.suffix}`;
+  // Two servers: the root belongs to the Core banking server; SWIFT server folders are left as they are.
+  for (const folder of FOLDERS) {
+    if (folder.readonly || (twoServers() && folder.server === 'swift')) continue;
+    $(`folder-${folder.key}`).value = `${root}/${folder.suffix}`;
+  }
   updateHoldFolder();
   refreshDirty();
 });
@@ -657,8 +761,6 @@ function operationsOnly() {
   ccTabs.names = ccTabs.tabs.map(tab => tab.dataset.tab);
   document.querySelector('[data-gw-view="settings"]')?.remove();
   $('gw-settings')?.remove();
-  document.querySelector('[data-gw-view="relay"]')?.remove();
-  $('gw-relay')?.remove();
   document.querySelector('.cc-hero h1').textContent = 'Secure Transfer Gateway';
   showTab('sftp');
 }
@@ -678,8 +780,6 @@ function loadOracleExport() {
   if (me && !canConfigure()) { operationsOnly(); window.loadGatewayStatus?.(); return; }
   loadOracleExport();
   if (location.hash === '#sftp-settings') showGatewayView('settings');
-  if (location.hash === '#sftp-relay') showGatewayView('relay');
-  window.loadRelay?.();
   const loaders = [['engine', loadEngine], ['database', loadDatabase], ['sftp', loadSftp]];
   await Promise.all(loaders.map(([name, load]) => load().catch(error => setMsg(name, `Could not load: ${error.message}`, 'err'))));
   refreshDirty();

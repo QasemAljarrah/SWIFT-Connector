@@ -56,10 +56,9 @@ from .sftp_service import (
     apply_screening_context, enrich_screening_fields_with_bics,
     detect_message_bics, load_sftp_config, mask_sftp_config, save_sftp_config, sync_sftp_inbox,
     run_archive_cleanup, sftp_health, route_held_record,
-    SFTPBackgroundPoller, SFTPClientWrapper, detect_message_type,
-    extract_persisted_fields, extract_screening_fields,
+    SFTPBackgroundPoller, detect_message_type, extract_persisted_fields, extract_screening_fields,
+    GatewayConnections, clean_swift_server, folder_server, gateway_folders, two_server_mode,
 )
-from . import sftp_relay
 from .auth_api import (DEFAULT_AUTH_API, DYNAMIC_TAGS, AuthAPIError, AuthAPIGateway, apply_auth_api_update,
                        MissingServerAddress, base_context, build_call, field_context, join_url, matcher_url,
                        merge_auth_api, public_auth_api,
@@ -164,7 +163,6 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     app.state.mt_config_path = MT_CONFIG_PATH
     app.state.mt_config = load_mt_config(app.state.mt_config_path)
     app.state.sftp_poller = SFTPBackgroundPoller(app.state)
-    app.state.sftp_relay = sftp_relay.RelayPoller()
     app.state.country_detection = CountryDetectionService(lambda: app.state.database)
     app.state.user_preferences = UserPreferences(ROOT / "data" / "user_preferences.json")
     app.state.oracle_export = oracle_export.OracleExporter(
@@ -308,10 +306,6 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                 app.state.sftp_poller.start()
         except Exception as exc:
             diagnostics_logger.warning("sftp_poller_startup_failed error=%s", exc)
-        try:  # SFTP relay (source -> destination): separate from the gateway above
-            app.state.sftp_relay.sync_with(sftp_relay.load_relay_config())
-        except Exception as exc:
-            diagnostics_logger.warning("sftp_relay_startup_failed error=%s", exc)
         # The Oracle export loop always runs; it only sends while switched on.
         if os.environ.get("APP_ORACLE_EXPORT_LOOP", "true").strip().lower() not in ("0", "false", "no"):
             app.state.oracle_export.start()
@@ -325,7 +319,6 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     async def shutdown() -> None:
         if hasattr(app.state, "sftp_poller") and app.state.sftp_poller:
             app.state.sftp_poller.stop()
-        app.state.sftp_relay.stop()
         app.state.oracle_export.stop()
         app.state.bankbi_decisions.stop()
         app.state.risk_sync.stop()
@@ -1557,55 +1550,25 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             "stats": history_tracker.stats(),
         }
 
-    # ── SFTP relay: pull from a source server, put on a destination server ──────
-    # Separate configuration (config/sftp_relay_config.json); the gateway above is untouched.
-    def relay_payload() -> dict[str, Any]:
-        poller = app.state.sftp_relay
-        return {"config": sftp_relay.mask_relay_config(sftp_relay.load_relay_config()),
-                "running": poller.is_running, "last_result": poller.last_result}
-
-    @app.get("/api/sftp-relay/config")
-    async def get_sftp_relay_config():
-        return relay_payload()
-
-    @app.post("/api/sftp-relay/config")
-    async def save_sftp_relay_config(request: Request):
-        check_csrf(request)
-        body = await request.json()
-        if not isinstance(body, dict):
-            raise HTTPException(422, "Send the relay settings as a JSON object.")
-        saved = sftp_relay.save_relay_config(body)
-        app.state.sftp_relay.sync_with(saved)
-        return {"saved": True, **relay_payload()}
-
-    @app.post("/api/sftp-relay/test")
-    async def test_sftp_relay(request: Request):
-        check_csrf(request)
-        body = await request.json()
-        side = body.get("side") if isinstance(body, dict) else None
-        if side not in sftp_relay.SIDES:
-            raise HTTPException(422, "side must be 'source' or 'destination'.")
-        current = sftp_relay.load_relay_config()
-        draft = sftp_relay.clean_relay_config(sftp_relay.merge_secrets({**current, side: body.get("endpoint") or {}}, current))
-        return await asyncio.to_thread(sftp_relay.test_endpoint, draft[side])
-
-    @app.post("/api/sftp-relay/run")
-    async def run_sftp_relay(request: Request):
-        check_csrf(request)
-        return await app.state.sftp_relay.run_once()
-
-    @app.get("/api/sftp-relay/history")
-    async def get_sftp_relay_history(limit: int = Query(default=50, ge=1, le=300)):
-        return {"items": sftp_relay.relay_history.latest(limit)}
-
     @app.post("/api/sftp/test")
     async def test_sftp_endpoint(payload: SFTPTestRequest, request: Request):
         check_csrf(request)
         current = load_sftp_config()
         test_cfg = deepcopy(current)
-        for key, val in payload.model_dump(exclude_unset=True).items():
-            if val is not None and not (key in ("password", "private_key") and val in ("••••••••", "***", "")):
+        draft = payload.model_dump(exclude_unset=True)
+        server = draft.pop("server", None)
+        for key, val in draft.items():
+            if key == "swift_server":
+                test_cfg["swift_server"] = clean_swift_server(val, current.get("swift_server"))
+            elif val is not None and not (key in ("password", "private_key", "private_key_passphrase")
+                                          and val in ("••••••••", "***", "")):
                 test_cfg[key] = val
+        if server == "swift":
+            if not clean_swift_server(test_cfg.get("swift_server"))["host"]:
+                raise HTTPException(422, "Enter the SWIFT server host first.")
+            return await asyncio.to_thread(check_sftp_connection, test_cfg, "swift")
+        if two_server_mode(test_cfg):
+            return await asyncio.to_thread(check_sftp_connection, test_cfg, "core")
         return await asyncio.to_thread(check_sftp_connection, test_cfg)
 
     @app.post("/api/sftp/archive/cleanup")
@@ -1637,24 +1600,30 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         config = load_sftp_config()
         if not config.get("enabled", True):
             return {"success": False, "files": [], "count": 0, "message": "SFTP is disabled"}
-        wrapper = SFTPClientWrapper(config)
+        # Both inboxes: Core to SWIFT (core banking server) and SWIFT to Core
+        # (the SWIFT server in two-server mode, otherwise the same server).
+        connections = GatewayConnections(config)
         try:
-            wrapper.connect()
-            root = str(config.get("swift_root_dir") or "/var/swift").rstrip("/")
-            input_dir = config.get("input_dir") or f"{root}/1_CORE_TO_SWIFT"
-            swift_to_core_dir = config.get("swift_to_core_dir") or f"{root}/2_SWIFT_TO_CORE"
+            connections.connect()
+            folders = gateway_folders(config)
             patterns = [p.strip() for p in config.get("file_pattern", "*.txt,*.fin,*.swift,*.mt").split(",") if p.strip()]
-            files = []
-            for source_dir in dict.fromkeys((input_dir, swift_to_core_dir)):
+            inboxes = dict.fromkeys((folders[role], folder_server(config, role)) for role in ("input_dir", "swift_to_core_dir"))
+            files, found = [], False
+            for source_dir, server in inboxes:
+                wrapper = connections.on(server)
                 if wrapper.dir_exists(source_dir):
-                    files.extend({**item, "source_dir": source_dir} for item in wrapper.list_files(source_dir, patterns))
-            if not files and not any(wrapper.dir_exists(path) for path in (input_dir, swift_to_core_dir)):
-                return {"success": False, "files": [], "count": 0, "message": f"Neither SFTP input directory exists: '{input_dir}', '{swift_to_core_dir}'"}
-            return {"success": True, "files": files, "count": len(files)}
+                    found = True
+                    files.extend({**item, "source_dir": source_dir, "server": server}
+                                 for item in wrapper.list_files(source_dir, patterns))
+            if not found:
+                return {"success": False, "files": [], "count": 0,
+                        "message": f"Neither SFTP input directory exists: '{folders['input_dir']}', '{folders['swift_to_core_dir']}'"}
+            return {"success": True, "files": files, "count": len(files),
+                    "two_server_mode": connections.two_servers}
         except Exception as exc:
             return {"success": False, "files": [], "count": 0, "message": str(exc)}
         finally:
-            wrapper.close()
+            connections.close()
 
     @app.get("/api/sftp/history")
     async def get_sftp_history(limit: int = Query(default=50, ge=1, le=500),

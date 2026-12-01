@@ -172,10 +172,6 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     (_ANY, r"/api/duplicate-rules", ("settings.manage",)),
     (_ANY, r"/api/country-detection(/(test|aliases(/[^/]+)?|recent))?", ("settings.manage",)),
     ({"POST"}, r"/api/sftp/(test|directories/create)", ("settings.manage", "sftp.operate")),
-    # SFTP relay (source -> destination): settings need "settings.manage"; runs and history also "sftp.operate".
-    (_ANY, r"/api/sftp-relay/(config|test)", ("settings.manage",)),
-    ({"POST"}, r"/api/sftp-relay/run", ("settings.manage", "sftp.operate")),
-    ({"GET"}, r"/api/sftp-relay/history", ("settings.manage", "sftp.operate")),
     ({"POST"}, r"/api/aml/test-connection", ("screening.run", "settings.manage")),
 
     # Screening

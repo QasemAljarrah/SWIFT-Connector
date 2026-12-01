@@ -295,6 +295,27 @@ def effective_minimum_score(config: dict, message_type: str | None) -> int:
     return int(override) if override is not None else int(config.get("minimum_score", DEFAULT_MINIMUM_SCORE))
 
 
+class SwiftServerSettings(BaseModel):
+    """Second SFTP server (SWIFT side) for a two-server gateway."""
+    enabled: bool = False
+    host: str = Field(default="", max_length=256)
+    port: int = Field(ge=1, le=65535, default=22)
+    auth_mode: Literal["password", "key"] = "password"
+    username: str = Field(default="", max_length=128)
+    password: str | None = Field(default=None, max_length=1024)
+    private_key: str | None = Field(default=None, max_length=16384)
+    private_key_passphrase: str | None = Field(default=None, max_length=512)
+    strict_host_key: bool = False
+    timeout: int = Field(ge=1, le=300, default=30)
+    hold_dir: str = Field(default="/var/swift/4_ON_HOLD", min_length=1, max_length=1024)
+
+    @model_validator(mode="after")
+    def require_connection_when_enabled(self):
+        if self.enabled and (not self.host.strip() or not self.username.strip()):
+            raise ValueError("Enter the SWIFT server host and username, or switch the SWIFT server off.")
+        return self
+
+
 class SFTPConfigUpdate(BaseModel):
     enabled: bool = True
     host: str = Field(min_length=1, max_length=256)
@@ -320,9 +341,13 @@ class SFTPConfigUpdate(BaseModel):
     poll_interval_seconds: int = Field(ge=5, le=86400, default=60)
     archive_retention_enabled: bool = False
     archive_retention_days: int = Field(ge=1, le=3650, default=90)
+    transfer_copy_dir: str | None = Field(default=None, max_length=1024)
+    swift_server: SwiftServerSettings | None = None
 
 
 class SFTPTestRequest(BaseModel):
+    server: Literal["core", "swift"] | None = None
+    swift_server: dict[str, Any] | None = None
     host: str | None = None
     port: int | None = 22
     auth_mode: Literal["password", "key"] | None = "password"

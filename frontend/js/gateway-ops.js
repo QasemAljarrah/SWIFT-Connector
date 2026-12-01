@@ -24,7 +24,7 @@ function gwEmpty(body, columns, text, className = 'muted') {
 
 // ── View switch (Operations | Settings) ─────────────────────────────────────
 function showGatewayView(view) {
-  if ((view === 'settings' || view === 'relay') && !canConfigure()) view = 'ops';
+  if (view === 'settings' && !canConfigure()) view = 'ops';
   gw.view = view;
   document.querySelectorAll('[data-gw-view]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.gwView === view)));
   document.querySelectorAll('[data-gw-pane]').forEach(pane => { pane.hidden = pane.dataset.gwPane !== view; });
