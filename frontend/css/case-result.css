@@ -675,3 +675,18 @@
 .cx-fgroups .cx-fctl:hover .cx-fctl-remove, .cx-fgroups .cx-fctl:focus-within .cx-fctl-remove { opacity: 1; }
 @media (hover: none) { .cx-fgroups .cx-fctl-remove { opacity: 1; } }
 @media (max-width: 575.98px) { .cx-fgroups .cx-fctl { inline-size: 100%; } .cx-fgroups .cx-fgroup { flex: 1 1 100%; } }
+
+/* ── Table · data grid (as in SWIFT Message Configuration): navy header with white bold
+   labels, striped rows, no vertical lines. Cases table and the alerts table of a case. ── */
+:root { --cx-grid-head: #2c3f5a; --cx-grid-head-text: #f4f6fa; }
+[data-theme="dark"] { --cx-grid-head: #23344d; --cx-grid-head-text: #eef2f8; }
+.cx-table-wrap, .cx-alerts { border-color: var(--ds-border); box-shadow: 0 1px 2px color-mix(in srgb, var(--ds-text) 6%, transparent); }
+.cx-table thead th, .cx-alert-table thead th {
+  background: var(--cx-grid-head); color: var(--cx-grid-head-text); border-bottom: 0;
+  padding-block: 12px; font-size: 12.5px; font-weight: 700; letter-spacing: .01em;
+}
+.cx-table thead .ds-sort:hover, .cx-table thead th[aria-sort="ascending"] .ds-sort,
+.cx-table thead th[aria-sort="descending"] .ds-sort { color: #ffffff; }
+.cx-table thead .ds-sort:focus-visible { outline-color: #ffffff; }
+.cx-table tbody td, .cx-alert-table tbody td { border-bottom: 1px solid color-mix(in srgb, var(--ds-border) 70%, transparent); }
+.cx-table .cx-ref, .cx-alert-table .cx-alert-name { font-weight: 700; }
