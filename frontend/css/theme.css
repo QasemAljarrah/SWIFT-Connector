@@ -521,3 +521,7 @@ body.sidebar-collapsed .dashboard-shell, html.sidebar-collapsed .dashboard-shell
 /* Sign-in page: on its navy panel */
 .brand-logo-auth { --logo-ink: #eef2f8; --logo-accent-1: #8fb4ff; --logo-accent-2: #67d4f0; inline-size: 260px; max-inline-size: 100%; }
 @media (forced-colors: active) { .brand-logo-ink, .brand-logo-accent { background: CanvasText; } }
+/* Modern (the default style): the logo's own brand blues, white lettering. */
+html:not([data-style]) .brand-logo, [data-style="modern"] .brand-logo, .brand-logo-auth {
+  --logo-ink: #f4f6fa; --logo-accent-1: #2f7cf6; --logo-accent-2: #5ea8ff;
+}
