@@ -457,17 +457,17 @@ td > .ds-state { padding-block: var(--ds-space-6); }
 .ds-dialog::backdrop { background: var(--ds-backdrop); }
 .ds-dialog__actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); margin-top: var(--ds-space-5); }
 
-/* ── Colour theme picker (sidebar and page headers) ───────────────────── */
-.palette-picker { display: grid; gap: 4px; margin: 0; }
-.palette-picker__label { font-size: var(--ds-fs-xs); font-weight: var(--ds-fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
-.palette-picker__row { display: flex; align-items: center; gap: var(--ds-space-2); }
-.palette-picker__swatch { flex: 0 0 auto; inline-size: 18px; block-size: 18px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
-.palette-picker .form-select { min-height: 32px; }
-.sidebar-theme-toggle .palette-picker { margin-top: var(--ds-space-2); }
-.sidebar-theme-toggle .palette-picker__label { color: var(--ds-nav-muted); }
-.sidebar-theme-toggle .palette-picker .form-select {
+/* ── Design style picker (sidebar and page headers) ───────────────────── */
+.design-picker { display: grid; gap: 4px; margin: 0; }
+.design-picker__label { font-size: var(--ds-fs-xs); font-weight: var(--ds-fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+.design-picker .form-select { min-height: 32px; }
+.sidebar-theme-toggle .design-picker { margin-top: var(--ds-space-2); }
+.sidebar-theme-toggle .design-picker__label { color: var(--ds-nav-muted); }
+.sidebar-theme-toggle .design-picker .form-select {
   background-color: rgba(255, 255, 255, 0.06); color: var(--ds-nav-text-strong);
   border-color: var(--ds-nav-line);
   --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23c9d3e3' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
 }
-.sidebar-theme-toggle .palette-picker .form-select option { color: var(--ds-text); background: var(--ds-surface); }
+.sidebar-theme-toggle .design-picker .form-select option { color: var(--ds-text); background: var(--ds-surface); }
+.design-picker__help { font-size: var(--ds-fs-xs); color: var(--ds-text-muted); }
+.sidebar-theme-toggle .design-picker__help { color: var(--ds-nav-muted); }

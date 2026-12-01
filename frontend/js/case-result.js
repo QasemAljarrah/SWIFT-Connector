@@ -959,8 +959,8 @@ if (caseLogoutBtn) {
   await Promise.all([loadSftpReviewQueue(), runSearch()]);
 })();
 
-// Colour theme picker in the page header (the same setting as the sidebar).
+// Design style picker in the page header (the same setting as the sidebar).
 document.addEventListener('DOMContentLoaded', () => {
-  const slot = document.getElementById('cx-palette-slot');
-  if (slot && window.SwiftUI?.paletteControl) slot.append(window.SwiftUI.paletteControl('Design theme'));
+  const slot = document.getElementById('cx-design-slot');
+  if (slot && window.SwiftUI?.designControl) slot.append(window.SwiftUI.designControl('Design style'));
 });

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Case results - SWIFT Screening Connector</title>
-<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=3" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=4" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=6" rel="stylesheet">  <script>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=5" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=8" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
       document.documentElement.setAttribute('data-bs-theme', t);
-      document.documentElement.setAttribute('data-palette', localStorage.getItem('swift_palette') || 'harbour');
+      document.documentElement.setAttribute('data-style', localStorage.getItem('swift_style') || 'modern');
       if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
         document.documentElement.classList.add('sidebar-collapsed');
         document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
@@ -95,7 +95,7 @@
     <p class="cx-lede mb-0">Every screened payment in one place: sanctions matches, possible duplicates and anything waiting for a decision.</p>
   </div>
   <div class="cx-hero-tools">
-    <div id="cx-palette-slot"></div>
+    <div id="cx-design-slot"></div>
   <div class="cx-conn" id="connection-box" data-tech>
     <span class="connection-dot" id="connection-dot"></span>
     <div class="cx-conn-text"><strong id="connection-status">Connecting…</strong><span id="connection-detail"></span></div>
@@ -197,4 +197,4 @@
     <div class="cr-drawer-body" id="drawer-body"></div>
   </div>
 </aside>
-<script src="/static/js/results.js?v=20261201"></script><script src="/static/js/case-result.js?v=20261201-v2"></script><script src="/static/js/workspace.js?v=19"></script></body></html>
+<script src="/static/js/results.js?v=20261201"></script><script src="/static/js/case-result.js?v=20261201-v3"></script><script src="/static/js/workspace.js?v=20"></script></body></html>

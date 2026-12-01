@@ -563,62 +563,63 @@
   }
 
   // Shared helpers for page scripts.
-  window.SwiftUI = { csrfToken, toast, initials, svgIcon, techView, setPalette, paletteControl };
+  window.SwiftUI = { csrfToken, toast, initials, svgIcon, techView, setDesign, designControl };
 
   // ── 9. Run Initializers ─────────────────────────────────────────────────────
   initTheme();
 
-  // Colour themes (tokens.css [data-palette]). Status colours stay the same in every theme.
-  const PALETTES = [
-    ['harbour', 'Harbour (navy)', '#2a5bb8'], ['emerald', 'Emerald', '#11694f'], ['indigo', 'Indigo', '#4b4fc4'],
-    ['teal', 'Teal', '#0b6c80'], ['burgundy', 'Burgundy', '#8c2346'], ['graphite', 'Graphite', '#3d4654'],
+  // Design styles (styles.css [data-style]): completely different looks for the whole app.
+  // Status colours (clear / hold / hit) keep their meaning in every style.
+  const DESIGNS = [
+    ['modern', 'Modern', 'Calm blue-gray, navy sidebar'],
+    ['executive', 'Executive', 'Classic bank: serif, ivory, navy and gold'],
+    ['glass', 'Glass', 'Frosted panels over a soft gradient'],
+    ['bento', 'Bento', 'Bold rounded tiles and cards'],
+    ['command', 'Command center', 'Dark console, monospace, dense'],
+    ['minimal', 'Minimal', 'Swiss: no boxes, light sidebar'],
   ];
-  const PALETTE_KEY = 'swift_palette';
+  const DESIGN_KEY = 'swift_style';
 
-  function currentPalette() {
-    const saved = localStorage.getItem(PALETTE_KEY);
-    return PALETTES.some(([id]) => id === saved) ? saved : 'harbour';
+  function currentDesign() {
+    const saved = localStorage.getItem(DESIGN_KEY);
+    return DESIGNS.some(([id]) => id === saved) ? saved : 'modern';
   }
 
-  function setPalette(id) {
-    if (!PALETTES.some(([key]) => key === id)) return;
-    localStorage.setItem(PALETTE_KEY, id);
-    document.documentElement.setAttribute('data-palette', id);
-    document.querySelectorAll('select[data-palette-select]').forEach(select => { select.value = id; });
-    document.querySelectorAll('[data-palette-swatch]').forEach(swatch => {
-      swatch.style.background = PALETTES.find(([key]) => key === id)[2];
+  function setDesign(id) {
+    if (!DESIGNS.some(([key]) => key === id)) return;
+    localStorage.setItem(DESIGN_KEY, id);
+    document.documentElement.setAttribute('data-style', id);
+    document.querySelectorAll('select[data-design-select]').forEach(select => { select.value = id; });
+    document.querySelectorAll('[data-design-help]').forEach(help => {
+      help.textContent = DESIGNS.find(([key]) => key === id)[2];
     });
-    document.dispatchEvent(new CustomEvent('swift:palette', { detail: id }));
+    document.dispatchEvent(new CustomEvent('swift:design', { detail: id }));
   }
 
   // A labelled <select> for any container (sidebar, page headers).
-  function paletteControl(label = 'Colour theme') {
+  function designControl(label = 'Design style') {
     const wrap = document.createElement('label');
-    wrap.className = 'palette-picker';
+    wrap.className = 'design-picker';
     const text = document.createElement('span');
-    text.className = 'palette-picker__label';
+    text.className = 'design-picker__label';
     text.textContent = label;
-    const row = document.createElement('span');
-    row.className = 'palette-picker__row';
-    const swatch = document.createElement('span');
-    swatch.className = 'palette-picker__swatch';
-    swatch.setAttribute('aria-hidden', 'true');
-    swatch.dataset.paletteSwatch = '';
     const select = document.createElement('select');
     select.className = 'form-select form-select-sm';
-    select.dataset.paletteSelect = '';
-    for (const [id, name] of PALETTES) select.add(new Option(name, id));
-    select.addEventListener('change', () => setPalette(select.value));
-    row.append(swatch, select);
-    wrap.append(text, row);
-    queueMicrotask(() => setPalette(currentPalette()));
+    select.dataset.designSelect = '';
+    for (const [id, name] of DESIGNS) select.add(new Option(name, id));
+    select.addEventListener('change', () => setDesign(select.value));
+    const help = document.createElement('small');
+    help.className = 'design-picker__help';
+    help.dataset.designHelp = '';
+    wrap.append(text, select, help);
+    queueMicrotask(() => setDesign(currentDesign()));
     return wrap;
   }
 
-  function addPalettePicker() {
+  function addDesignPicker() {
     const box = document.querySelector('.sidebar-theme-toggle');
-    if (!box || box.querySelector('[data-palette-select]')) return;
-    box.append(paletteControl());
+    if (!box || box.querySelector('[data-design-select]')) return;
+    box.append(designControl());
   }
 
   // Skip link: lets keyboard users jump past the sidebar to the page content.
@@ -635,7 +636,7 @@
 
   function onReady() {
     addSkipLink();
-    addPalettePicker();
+    addDesignPicker();
     initTheme();
     bindThemeButtons();
     highlightActiveNav();

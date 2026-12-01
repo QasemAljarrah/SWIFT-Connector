@@ -201,12 +201,12 @@
 .cx-v2 .cx-hero h1 { font-size: 28px; letter-spacing: -0.02em; }
 .cx-v2 .cx-lede { color: var(--ds-text-muted); max-width: 64ch; }
 .cx-v2 .cx-hero-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-3); }
-.cx-v2 .cx-hero-tools .palette-picker__label { color: var(--ds-text-muted); }
-.cx-v2 .cx-hero-tools .palette-picker .form-select { min-width: 170px; }
+.cx-v2 .cx-hero-tools .design-picker__label { color: var(--ds-text-muted); }
+.cx-v2 .cx-hero-tools .design-picker .form-select { min-width: 170px; }
 .cx-v2 .cx-conn { margin: 0; padding: 6px 8px 6px 12px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-full); background: var(--ds-surface); box-shadow: var(--ds-shadow-1); }
 
 /* Metric cards (they are also the filters) */
-.cx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: var(--ds-space-3); margin-bottom: var(--ds-space-4); }
+.cx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr)); gap: var(--ds-space-3); margin-bottom: var(--ds-space-4); }
 .cx-v2 .cx-filter {
   --tone: var(--ds-primary); --tone-soft: var(--ds-primary-soft);
   all: unset; box-sizing: border-box; cursor: pointer;
@@ -313,7 +313,7 @@
 /* Narrow screens: rows become two-line cards */
 @media (max-width: 899.98px) {
   .cx-table-head { display: none; }
-  .cx-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "status score" "main main" "main time"; row-gap: var(--ds-space-2); }
+  .cx-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "status score" "main main" ". time"; row-gap: var(--ds-space-2); }
   .cx-cell-status { grid-area: status; flex-direction: row; flex-wrap: wrap; }
   .cx-cell-main { grid-area: main; }
   .cx-cell-score { grid-area: score; }

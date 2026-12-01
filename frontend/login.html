@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in - SWIFT Screening Connector</title>
-  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=3" rel="stylesheet">
-  <link href="/static/css/theme.css?v=4" rel="stylesheet">
-  <link href="/static/css/auth.css?v=5" rel="stylesheet">
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet">
+  <link href="/static/css/theme.css?v=5" rel="stylesheet">
+  <link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
   <script>
     (function () {
       var t = null;
@@ -14,7 +14,7 @@
       t = t || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
       document.documentElement.setAttribute('data-bs-theme', t);
-      document.documentElement.setAttribute('data-palette', localStorage.getItem('swift_palette') || 'harbour');
+      document.documentElement.setAttribute('data-style', localStorage.getItem('swift_style') || 'modern');
     })();
   </script>
 </head>
