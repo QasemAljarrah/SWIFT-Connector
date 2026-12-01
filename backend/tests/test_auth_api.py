@@ -260,3 +260,12 @@ def test_customer_screening_and_database_pages_are_removed(tmp_path, monkeypatch
     assert "records.view" not in ALL_PERMISSIONS
     assert clean_permissions(["records.view", "cases.view"]) == ["cases.view"]
     assert not {"/screening", "/database"} & {path for path, _ in LANDING_PAGES}
+
+
+def test_diagnostics_download_is_removed_and_oracle_export_moved_to_system_configuration(tmp_path, monkeypatch):
+    client, _ = make_app(tmp_path, monkeypatch, MatcherServer())
+    assert client.get("/api/diagnostics/download").status_code == 404
+    from backend.permissions import ALL_PERMISSIONS
+    assert "diagnostics.download" not in ALL_PERMISSIONS
+    moved = client.get("/oracle-export", follow_redirects=False)
+    assert moved.status_code == 307 and moved.headers["location"] == "/system-configuration#oracle"

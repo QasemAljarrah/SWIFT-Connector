@@ -86,7 +86,6 @@ Every page and API requires sign-in (`/login`). Signed-out page requests redirec
 | View / Edit high-risk countries | High Risk Countries list / adding countries |
 | BIC directory, Reports | Those pages |
 | Control Center & configuration | All configuration changes |
-| Download diagnostics log | The log download |
 
 **Session timeout:** users are signed out after `session.idle_timeout_minutes` (default 15) without mouse, keyboard or touch activity, with a countdown warning `session.idle_warning_seconds` (default 60) before. The server enforces it as well, so a closed or abandoned browser cannot reuse the session. `session.ttl_seconds` (default 3600) remains the maximum session length. All three live in `config/app_config.json`; set `idle_timeout_minutes` to 0 to turn the inactivity timeout off (minimum otherwise 2). Restart the app after changing them.
 
@@ -166,7 +165,7 @@ Pages for administrators:
 
 Screening responses appear as expandable detection cards that can be sorted by score or name. Raw response headers and body remain available under **Raw API response details**. Sensitive response fields such as token, password, authorization, secret, API key, and credentials are masked. The auth token remains server-side. Sessions use an HttpOnly cookie and expire after one hour by default when the AML response does not supply an expiry.
 
-Use **Download diagnostic log** to get `connector-diagnostics.log` for troubleshooting. Logs include request IDs, methods, sanitized targets, field names, status codes, and timing; they exclude credentials, token values, authorization headers, request/response values, and URL query strings.
+The connector writes `logs/connector-diagnostics.log` for troubleshooting (there is no download in the UI; read it on the server). Logs include request IDs, methods, sanitized targets, field names, status codes, and timing; they exclude credentials, token values, authorization headers, request/response values, and URL query strings.
 
 ## API routes
 
@@ -220,7 +219,7 @@ SWIFT Configuration → **Local Country Detection** finds high-risk countries in
 * **Excluded countries**: pick any country (risk list first) and add it to the excluded list; it is never flagged or held, even when on the risk list. Use it for the bank's own country. Stored as `ignore_countries` in the settings.
 * The tab has a live tester, extra names per country (`country_detection_aliases`) and the latest detections.
 
-## Oracle export (`/oracle-export`)
+## Oracle export (System Configuration → Oracle Export, `/system-configuration#oracle`)
 
 Sends every possible-match (HIT) result to an Oracle data warehouse automatically
 (`BI_DWH.PIO_AML_CUSTOMERS` and `BI_DWH.PIO_AML_CUSTOMERS_WATCHLIST` by default).
@@ -284,13 +283,11 @@ Open `docs/user-manual.html` in a browser. It contains the system diagram, the m
 
 ## High Risk Countries (`/high-risk`): one page for all country settings
 
-Four tabs (each shown only with its permission; `/risk-sync`, `/risk-sync-log` and
-`/swift-configuration#country` open the matching tab):
+Three tabs (each shown only with its permission; `/risk-sync` and `/risk-sync-log` open the
+matching tab). Country detection lives in SWIFT Configuration (`/swift-configuration#country`);
+old `/high-risk#detection` links redirect there.
 
 - **High-risk countries** (`#risk`, *View high-risk countries*): the list; *Add Country* needs *Edit*.
-- **Country detection** (`#detection`, *Manage settings*): Local Country Detection (moved here from
-  SWIFT Configuration): BIC / message detection, actions, sensitivity, excluded countries, extra
-  names, "try it" and recent detections.
 - **Automatic updates** (`#updates`, *Edit high-risk countries*): schedule, sources, download
   settings, and **Load a list by hand**: paste a list or upload a saved page / CSV, using one
   source's category and settings (for sites such as FATF that block automated downloads).

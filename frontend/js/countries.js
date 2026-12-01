@@ -1,10 +1,10 @@
 'use strict';
 // =============================================================================
-// High Risk Countries: one page, four tabs (list, detection, automatic updates,
-// update log). Shows only the tabs the user may use, then opens the one in the URL.
+// High Risk Countries: one page, three tabs (list, automatic updates, update log). Shows only the tabs the user may use, then opens the one in the URL.
 // Loaded after cc-core.js and before the tab scripts.
 // =============================================================================
-TILE_TAB.country = 'detection';     // country-detect.js marks the "country" tile: the Detection tab
+// Country detection moved to SWIFT Configuration; keep old links working.
+if (/^#(detection|country)$/.test(location.hash)) location.replace('/swift-configuration#country');
 
 (async () => {
   let me = null;
@@ -23,7 +23,7 @@ TILE_TAB.country = 'detection';     // country-detect.js marks the "country" til
 
   initTabs({
     store: 'swift_countries_tab',
-    aliases: { list: 'risk', countries: 'risk', country: 'detection', 'risk-sync': 'updates', sync: 'updates', updates: 'updates', history: 'log' },
+    aliases: { list: 'risk', countries: 'risk', 'risk-sync': 'updates', sync: 'updates', updates: 'updates', history: 'log' },
   });
 })();
 

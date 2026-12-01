@@ -162,18 +162,6 @@ def test_every_route_has_an_explicit_access_rule():
             assert requirement_for(method, sample) != ADMIN, f"{method} {path} has no access rule"
 
 
-def test_diagnostics_download_returns_complete_log_while_logging():
-    _, client = make_client()
-    sign_in(client, "admin", "Admin@123")
-    # The request logger appends to the same file during the response; the
-    # download must still be complete and well-formed.
-    for _ in range(3):
-        response = client.get("/api/diagnostics/download")
-        assert response.status_code == 200
-        assert response.headers["content-disposition"].startswith("attachment")
-        assert int(response.headers["content-length"]) == len(response.content)
-
-
 def test_configuration_report_is_only_for_technical_users():
     app, client = make_client()
     _, token = sign_in(client, "admin", "Admin@123")

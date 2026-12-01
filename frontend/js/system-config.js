@@ -629,7 +629,7 @@ document.querySelectorAll('.cc-route-card[data-api-view]').forEach(card => card.
 // =============================================================================
 initTabs({
   store: 'swift_sys_tab',
-  aliases: { engine: 'api', authapi: 'api', 'sftp-settings': 'sftp' },
+  aliases: { engine: 'api', authapi: 'api', 'sftp-settings': 'sftp', 'oracle-export': 'oracle' },
   onHash: hash => { if (hash === '#engine' || hash === '#authapi') showApiView(hash.slice(1)); },
 });
 
@@ -649,7 +649,7 @@ function accountReady() {
 }
 
 function operationsOnly() {
-  for (const name of ['api', 'database']) {
+  for (const name of ['api', 'database', 'oracle']) {
     document.querySelector(`.cc-tab[data-tab="${name}"]`)?.remove();
     $(`panel-${name}`)?.remove();
   }
@@ -663,9 +663,20 @@ function operationsOnly() {
   showTab('sftp');
 }
 
+// Oracle Export tab (formerly its own page): its script only runs for users
+// who may change settings, so operations-only users never call its API.
+function loadOracleExport() {
+  if (!$('panel-oracle') || document.querySelector('script[data-oracle-export]')) return;
+  const script = document.createElement('script');
+  script.src = '/static/js/oracle-export.js?v=bankbi-11';
+  script.dataset.oracleExport = '';
+  document.body.append(script);
+}
+
 (async function init() {
   const me = await accountReady();
   if (me && !canConfigure()) { operationsOnly(); window.loadGatewayStatus?.(); return; }
+  loadOracleExport();
   if (location.hash === '#sftp-settings') showGatewayView('settings');
   if (location.hash === '#sftp-relay') showGatewayView('relay');
   window.loadRelay?.();

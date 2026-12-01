@@ -1419,3 +1419,4 @@ body:not(.sidebar-collapsed) .cc-savebar { left: calc(50% + 144px); }
   .cc-relay-route { grid-template-columns: 1fr; }
   .cc-relay-arrow { transform: rotate(90deg); }
 }
+.ox-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }

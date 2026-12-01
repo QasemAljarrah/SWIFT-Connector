@@ -6,7 +6,7 @@
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=1" rel="stylesheet">
   <link href="/static/css/style.css?v=11" rel="stylesheet">
   <link href="/static/css/theme.css?v=2" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
-  <link href="/static/css/settings.css?v=33" rel="stylesheet">
+  <link href="/static/css/settings.css?v=40" rel="stylesheet">
   <link href="/static/css/_risk_modal.css?v=3" rel="stylesheet">
   <script>
     (function(){
@@ -70,14 +70,6 @@
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
       System Configuration
     </a>
-    <a class="btn btn-outline-secondary btn-sm" href="/oracle-export">
-      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg>
-      Oracle Export
-    </a>
-    <a class="btn btn-outline-secondary btn-sm" href="/api/diagnostics/download" download>
-      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-      Download Log
-    </a>
     <button type="button" class="btn btn-outline-secondary btn-sm sidebar-logout-btn" id="logout" data-logout>
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
       Log Out
@@ -106,7 +98,7 @@
     <div>
       <p class="eyebrow">Intelligence &amp; data</p>
       <h1>High Risk Countries</h1>
-      <p class="muted">The risk country list, how messages are checked against it, and how it is kept up to date — all in one place.</p>
+      <p class="muted">The risk country list and how it is kept up to date. Country detection settings are in SWIFT Configuration.</p>
     </div>
     <span class="cc-live-pill" id="rs-state" data-state="off"><span class="status-pulse-dot"></span><span id="rs-state-text">Off</span></span>
   </header>
@@ -116,11 +108,6 @@
       <button type="button" role="tab" class="cc-tab" id="tab-risk" data-tab="risk" aria-controls="panel-risk" data-perm="risk.view">
         <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
         <span class="cc-tab-text"><strong>High-risk countries</strong><small>Black list · grey list · sanctions</small></span>
-        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
-      </button>
-      <button type="button" role="tab" class="cc-tab" id="tab-detection" data-tab="detection" aria-controls="panel-detection" data-perm="settings.manage" data-sections="country">
-        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
-        <span class="cc-tab-text"><strong>Country detection</strong><small>Find risk countries in messages</small></span>
         <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
       </button>
       <button type="button" role="tab" class="cc-tab" id="tab-updates" data-tab="updates" aria-controls="panel-updates" data-perm="risk.manage">
@@ -181,123 +168,6 @@
     <div class="risk-loading">Loading risk countries…</div>
   </div>
 
-      </section>
-
-      <!-- Local Country Detection -->
-      <section id="panel-detection" class="cc-section cc-panel info-card" data-section="country" role="tabpanel" aria-labelledby="tab-detection" tabindex="-1" hidden>
-        <header class="cc-section-head">
-          <div>
-            <p class="cc-section-num">Local Country Detection</p>
-            <h2>Find high-risk countries in every message</h2>
-          </div>
-          <span class="cc-chip" id="country-chip">Loading…</span>
-        </header>
-
-        <div class="cc-country-stats" id="country-stats">
-          <div class="cc-stat"><em>Risk countries</em><strong data-cstat="risk">–</strong><small data-cstat="risk-detail">&nbsp;</small></div>
-          <div class="cc-stat"><em>Names &amp; aliases</em><strong data-cstat="aliases">–</strong><small data-cstat="aliases-detail">&nbsp;</small></div>
-          <div class="cc-stat"><em>Cities known</em><strong data-cstat="cities">–</strong><small>From your BIC directory</small></div>
-          <div class="cc-stat warn"><em>Detections · 30 days</em><strong data-cstat="detections">–</strong><small data-cstat="detections-detail">&nbsp;</small></div>
-        </div>
-
-        <div class="cc-country-master">
-          <div class="form-check form-switch cc-switch-lg mb-0">
-            <input class="form-check-input" type="checkbox" role="switch" id="country-enabled">
-            <label class="form-check-label" for="country-enabled"><strong>Local country detection is on</strong></label>
-          </div>
-        </div>
-
-        <div class="cc-country-modes" id="country-modes">
-          <label class="cc-big-option">
-            <input class="form-check-input" type="checkbox" id="country-bic">
-            <span class="cc-big-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="9" y1="14" x2="9" y2="17"/><line x1="15" y1="14" x2="15" y2="17"/></svg></span>
-            <span>
-              <strong>Detect the country of every bank BIC</strong>
-              <small>Each BIC in the message (header, :52A: to :58A:, MX agents) is looked up in your local BIC directory and its country is checked against the risk list.</small>
-            </span>
-          </label>
-          <div class="cc-big-option">
-            <input class="form-check-input" type="checkbox" id="country-all" aria-labelledby="country-all-title">
-            <span class="cc-big-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
-            <span>
-              <strong id="country-all-title">Detect every country mentioned in the message</strong>
-              <small>Reads all fields and finds countries on your risk list from:</small>
-              <span class="cc-source-pills" id="country-sources"></span>
-            </span>
-          </div>
-        </div>
-
-        <div class="cc-country-grid">
-          <div class="cc-country-box">
-            <h3>What to do when a risk country is found</h3>
-            <div id="country-actions" class="cc-country-actions"></div>
-          </div>
-          <div class="cc-country-box">
-            <h3>Sensitivity</h3>
-            <div class="cc-sens">
-              <input type="range" class="form-range" id="country-threshold" min="50" max="95" step="5" aria-label="Minimum confidence">
-              <div class="cc-sens-scale"><span>Catch more</span><strong id="country-threshold-value">70%</strong><span>Fewer false alarms</span></div>
-              <small class="muted" id="country-threshold-help"></small>
-            </div>
-            <div class="cc-exclude mt-3">
-              <div class="cc-exclude-head">
-                <label class="form-label mb-0" for="exclude-country">Excluded countries</label>
-                <span class="cc-exclude-count" id="exclude-count">0</span>
-              </div>
-              <div class="cc-exclude-add">
-                <select id="exclude-country" class="form-select form-select-sm" aria-label="Country to exclude"></select>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="exclude-add">Add to excluded</button>
-              </div>
-              <ul class="cc-exclude-list" id="exclude-list" aria-live="polite"></ul>
-            </div>
-          </div>
-        </div>
-
-        <footer class="cc-section-foot">
-          <span class="cc-msg" id="country-msg" role="status"></span>
-          <button type="button" class="btn btn-primary" id="country-save">Save country detection</button>
-        </footer>
-
-        <div class="cc-country-tools">
-          <section class="cc-country-box cc-try">
-            <h3>Try it on a message</h3>
-            <textarea id="country-test-input" class="form-control" rows="8" spellcheck="false" placeholder="{1:F01...}{2:I103...}{4:&#10;:20:REF&#10;:59:/IR82...&#10;-}"></textarea>
-            <div class="d-flex gap-2 mt-2 align-items-center flex-wrap">
-              <button type="button" class="btn btn-outline-primary btn-sm" id="country-test">Detect countries</button>
-              <button type="button" class="btn btn-link btn-sm" id="country-sample">Load a sample</button>
-              <span class="cc-msg" id="country-test-msg" role="status"></span>
-            </div>
-            <div id="country-test-result" class="cc-country-result"></div>
-          </section>
-
-          <section class="cc-country-box">
-            <h3>Extra names for risk countries</h3>
-            <form class="cc-alias-form" id="alias-form">
-              <select id="alias-country" class="form-select form-select-sm" aria-label="Country" required></select>
-              <input id="alias-text" class="form-control form-control-sm" placeholder="Name, e.g. PERSIA" aria-label="Alias" required maxlength="150">
-              <select id="alias-type" class="form-select form-select-sm" aria-label="Type">
-                <option value="NAME">Country name</option><option value="CITY">City</option>
-                <option value="DEMONYM">Nationality</option><option value="CODE">Code</option>
-              </select>
-              <button type="submit" class="btn btn-sm btn-primary">Add</button>
-            </form>
-            <span class="cc-msg" id="alias-msg" role="status"></span>
-            <ul class="cc-alias-list" id="alias-list"></ul>
-          </section>
-        </div>
-
-        <section class="cc-country-box mt-3">
-          <div class="d-flex align-items-center justify-content-between gap-2">
-            <h3 class="mb-0">Recent detections</h3>
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="country-recent-refresh">Refresh</button>
-          </div>
-          <div class="table-responsive mt-2">
-            <table class="table table-sm align-middle cc-recent-table mb-0">
-              <thead><tr><th>When</th><th>Message</th><th>Country</th><th>Confidence</th><th>Found by</th><th>Action</th></tr></thead>
-              <tbody id="country-recent"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
-            </table>
-          </div>
-        </section>
       </section>
 
       <!-- Automatic updates -->
@@ -725,9 +595,9 @@
 </div>
 <!-- ── /Add Country Modal ─────────────────────────────────────────────────── -->
 <script src="/static/js/cc-core.js?v=11"></script>
-<script src="/static/js/countries.js?v=1"></script>
+<script src="/static/js/countries.js?v=2"></script>
 <script src="/static/js/high-risk.js?v=20261128-one"></script>
-<script src="/static/js/country-detect.js?v=4"></script>
+
 <script src="/static/js/risk-sync-common.js?v=2"></script>
 <script src="/static/js/risk-sync.js?v=3"></script>
 <script src="/static/js/risk-sync-log.js?v=2"></script>

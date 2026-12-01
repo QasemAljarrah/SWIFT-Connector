@@ -634,12 +634,10 @@ async function loadSwiftSummary() {
   } catch (_) { /* summary is informative only */ }
 }
 
-// Local Country Detection moved to the High Risk Countries page.
-if (location.hash === '#country') location.replace('/high-risk#detection');
 const OPEN_MX = location.hash === '#rules-mx';
 initTabs({
   store: 'swift_swiftcfg_tab',
-  aliases: { 'rules-mx': 'rules', 'message-rules': 'rules' },
+  aliases: { 'rules-mx': 'rules', 'message-rules': 'rules', detection: 'country' },
   onHash: hash => { if (hash === '#rules-mx' && rules.catalog) switchFamily('MX'); },
 });
 

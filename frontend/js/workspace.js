@@ -195,13 +195,11 @@
     '/configuration': 'settings.manage',
     '/swift-configuration': 'settings.manage',
     '/system-configuration': ['settings.manage', 'sftp.operate'],
-    '/oracle-export': 'settings.manage',
     '/mt-screening': 'screening.run',
     '/high-risk': 'risk.view',
     '/bic-directory': 'bic.view',
     '/case-result': 'cases.view',
     '/reports': 'reports.view',
-    '/api/diagnostics/download': 'diagnostics.download',
     '/users': 'admin'
   };
 
@@ -213,7 +211,7 @@
     link.className = 'btn btn-outline-secondary btn-sm';
     link.href = '/users';
     link.innerHTML = svgIcon(USERS_ICON).replace('<svg ', '<svg class="nav-btn-icon" ') + ' Users &amp; Permissions';
-    const anchor = nav.querySelector('a.btn[href="/api/diagnostics/download"]') || nav.querySelector('[data-logout]');
+    const anchor = nav.querySelector('[data-logout]');
     if (anchor) nav.insertBefore(link, anchor); else nav.appendChild(link);
   }
 

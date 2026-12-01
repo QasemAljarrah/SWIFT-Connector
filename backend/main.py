@@ -474,7 +474,8 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
 
     @app.get("/oracle-export")
     async def oracle_export_page():
-        return FileResponse(ROOT / "frontend" / "oracle-export.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
+        # Oracle Export is now a tab of System Configuration.
+        return RedirectResponse("/system-configuration#oracle", status_code=307)
 
     @app.get("/swift-configuration")
     async def swift_configuration_page():
@@ -736,18 +737,6 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                 "profile": db_engines.public_profile(profile),
                 "message": (f"{label} profile saved. The screening data store keeps running on PostgreSQL "
                             f"until the {label} schema is deployed.")}
-
-    @app.get("/api/diagnostics/download")
-    async def download_diagnostics():
-        # Send a snapshot: the request logger appends to this same file while the
-        # response is streaming, which broke a FileResponse's Content-Length.
-        try:
-            content = diagnostics_path.read_bytes()
-        except OSError as exc:
-            raise HTTPException(404, "The diagnostics log is not available yet.") from exc
-        return Response(content, media_type="text/plain; charset=utf-8",
-                        headers={"Cache-Control": "no-store",
-                                 "Content-Disposition": 'attachment; filename="connector-diagnostics.log"'})
 
     # ── Authenticated API (3 requests) ─────────────────────────────────────────
     @app.get("/api/auth-api")

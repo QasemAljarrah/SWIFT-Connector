@@ -41,8 +41,6 @@ PERMISSIONS: list[dict[str, str]] = [
      "description": "Generate and export operational reports."},
     {"key": "settings.manage", "group": "System", "label": "Control Center & configuration",
      "description": "Change matcher, database, message rules, SFTP and duplicate-check settings."},
-    {"key": "diagnostics.download", "group": "System", "label": "Download diagnostics log",
-     "description": "Download the connector diagnostics log file."},
 ]
 ALL_PERMISSIONS: tuple[str, ...] = tuple(item["key"] for item in PERMISSIONS)
 
@@ -210,7 +208,6 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     # The configuration report lists endpoints and connection details: technical users only.
     ({"GET"}, r"/api/reports/configuration", ("settings.manage",)),
     ({"GET"}, r"/api/reports(/[^/]+)?", ("reports.view",)),
-    ({"GET"}, r"/api/diagnostics/download", ("diagnostics.download",)),
 ]
 ACCESS_RULES = [(methods, re.compile(pattern), requirement) for methods, pattern, requirement in _RULES]
 
