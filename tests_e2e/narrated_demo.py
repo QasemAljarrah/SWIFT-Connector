@@ -201,7 +201,7 @@ def main() -> int:
             rec.step("landing")
             checks.append(("Officer signs in", True, page.url.replace(BASE, "")))
 
-            for key, path in (("screening", "/screening"), ("mt", "/mt-screening")):
+            for key, path in (("mt", "/mt-screening"),):
                 resp = go(page, path, rec)
                 rec.step(key)
                 checks.append((STEPS[key][0] + " opens", bool(resp and resp.ok and "/login" not in page.url), ""))

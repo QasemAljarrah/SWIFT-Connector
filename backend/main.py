@@ -41,7 +41,7 @@ from .schemas import (AuthAPIConfigUpdate, AuthAPITestRequest, DatabaseConnectio
                       IntegrationConfigUpdate, LoginRequest, MTConfigurationUpdate,
                       MTBICDetectRequest, MTScreeningSubmission, MessagePreviewRequest,
                       MessageScreeningSubmission, PasswordChangeRequest, RiskCountryCreate,
-                      ScreeningSubmission, SFTPConfigUpdate, SFTPTestRequest,
+                      SFTPConfigUpdate, SFTPTestRequest,
                       UserCreateRequest, UserUpdateRequest)
 from .duplicate_service import (
     analyze_duplicate, check_at_screening, load_duplicate_rules, save_duplicate_rules, duplicate_registry
@@ -379,11 +379,6 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             target += f"?denied={quote(denied, safe='')}"
         return RedirectResponse(target, status_code=303)
 
-    @app.get("/screening")
-    @app.get("/request")
-    async def request_page():
-        return FileResponse(ROOT / "frontend" / "request.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
-
     @app.get("/mt-screening")
     async def mt_screening_page():
         return FileResponse(ROOT / "frontend" / "mt-screening.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
@@ -392,10 +387,6 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     async def mt_configuration_page():
         # Message rules now live on the SWIFT Configuration page.
         return RedirectResponse("/swift-configuration#rules", status_code=307)
-
-    @app.get("/database")
-    async def database_page():
-        return FileResponse(ROOT / "frontend" / "database.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
     @app.get("/api/mt-catalog")
     async def get_mt_catalog():
@@ -885,45 +876,6 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         return {"status_code": status_code, "success": 200 <= status_code < 300,
                 "summary": response_details["summary"], "headers": response_details["headers"],
                 "body": response_details["body"]}
-
-    @app.post("/api/aml/send-request")
-    async def send_aml_request(payload: ScreeningSubmission, request: Request):
-        check_csrf(request)
-        config = app.state.integration_config
-        if not config:
-            raise HTTPException(400, "Configure the AML API first")
-        name = str(payload.body.get("name", "")).strip()
-        if not name:
-            raise HTTPException(422, "Enter the name to screen.")
-        minimum_score = customer_minimum_score(payload.body.get("minimumNameScore"))
-        if screening_mode(config) == "authenticated":
-            return await screen_value_call(request, {"value": name, "target": "party"}, minimum_score=minimum_score)
-        try:
-            url = matcher_url(config)
-        except MissingServerAddress as exc:
-            raise HTTPException(400, str(exc)) from exc
-        method = config["alternative_screening_method"]
-        template = config["alternative_screening_body_template"]
-        body = build_alternative_mt_aml_request(name, template, minimum_score)
-        # Other fields the user filled in (country, date of birth …) replace the template defaults.
-        for key, value in payload.body.items():
-            if key in ("name", "minimumNameScore") or key not in body or isinstance(value, (dict, list)):
-                continue
-            if value not in (None, ""):
-                body[key] = value
-        return await unauthenticated_alternative_call(request, url, method, body)
-
-    def customer_minimum_score(value: Any) -> int:
-        """Score typed on the Screen a customer page, or the global Message rules score when blank."""
-        if value in (None, ""):
-            return effective_minimum_score(app.state.mt_config, None)
-        try:
-            score = float(str(value).strip().rstrip("%"))
-        except ValueError:
-            raise HTTPException(422, "The minimum match score must be a number from 0 to 100.") from None
-        if not 0 <= score <= 100:
-            raise HTTPException(422, "The minimum match score must be a number from 0 to 100.")
-        return int(round(score))
 
     async def screen_value_call(request: Request, item: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
         """Screen one value with the active API; returns the same shape as the matcher call."""

@@ -113,10 +113,6 @@ class DatabaseConnectionConfigUpdate(BaseModel):
         return v
 
 
-class ScreeningSubmission(BaseModel):
-    body: dict[str, Any]
-
-
 class ParsedMTField(BaseModel):
     sequence: int = Field(ge=1, le=5000)
     tag: str = Field(pattern=r"^\d{2}$", min_length=2, max_length=2)

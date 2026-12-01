@@ -109,17 +109,6 @@ def login(client, csrf):
     return signed_in
 
 
-def test_authenticated_api_request_uses_session_token():
-    client, aml, csrf = setup()
-    login(client, csrf)
-    response = client.post("/api/aml/send-request", headers={"X-CSRF-Token":csrf}, json={"body":{"name":"qasem solimani"}})
-    assert response.status_code == 200
-    assert response.json()["status_code"] == 200
-    assert response.json()["body"] == {"status":"ok"}
-    assert aml.used_token is None
-    assert aml.unauthenticated_requests[0][0] == "http://192.168.30.13:5001/match"
-
-
 def test_matcher_connection_check_uses_configured_url_without_upstream_auth():
     client, aml, csrf = setup()
     response = client.post("/api/aml/test-connection", headers={"X-CSRF-Token": csrf})
@@ -171,22 +160,10 @@ def test_matcher_connection_settings_can_be_saved_without_login():
     assert response.json()["alternative_screening_url"] == "http://192.168.30.13:5001/match"
 
 
-def test_customer_screening_uses_matcher_without_connector_login():
-    aml = MockAML()
-    client = TestClient(create_app(make_settings(), aml, InMemorySessionStore(), MockDatabase()))
-    csrf = sign_in(client)
-    response = client.post("/api/aml/send-request", headers={"X-CSRF-Token": csrf},
-                           json={"body": {"name": "TEST CUSTOMER"}})
-    assert response.status_code == 200
-    assert response.json()["success"] is True
-    assert aml.requests == []
-    assert aml.unauthenticated_requests[0][2]["name"] == "TEST CUSTOMER"
-
-
 def test_missing_session():
     client, _, csrf = setup()
     client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf})
-    response = client.post("/api/aml/send-request", headers={"X-CSRF-Token":csrf}, json={"body":{}})
+    response = client.post("/api/aml/screen-mt", headers={"X-CSRF-Token":csrf}, json={})
     assert response.status_code == 401
 
 

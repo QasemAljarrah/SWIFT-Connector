@@ -30,8 +30,6 @@ PAGES = [
     ("MT Screening", "/mt-screening"),
     ("MT Configuration", "/mt-configuration"),
     ("SWIFT Configuration", "/swift-configuration"),
-    ("Manual Screening", "/screening"),
-    ("Database", "/database"),
     ("Case Result", "/case-result"),
     ("High Risk Countries", "/high-risk"),
     ("Users", "/users"),

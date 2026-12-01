@@ -43,9 +43,9 @@ def sign_in(client, username, password):
 
 def test_pages_redirect_to_login_and_apis_return_401_when_signed_out():
     _, client = make_client()
-    page = client.get("/database", follow_redirects=False)
+    page = client.get("/case-result", follow_redirects=False)
     assert page.status_code == 303
-    assert page.headers["location"] == "/login?next=%2Fdatabase"
+    assert page.headers["location"] == "/login?next=%2Fcase-result"
     assert client.get("/api/mt-messages").status_code == 401
     assert client.get("/api/users").status_code == 401
     assert client.get("/login").status_code == 200
@@ -79,8 +79,8 @@ def test_standard_user_only_reaches_granted_pages():
     assert user_client.get("/api/bic-directory").status_code == 200
     assert user_client.get("/api/users").status_code == 403
     assert user_client.get("/api/mt-messages").status_code == 403
-    denied = user_client.get("/database", follow_redirects=False)
-    assert denied.status_code == 303 and denied.headers["location"] == "/?denied=%2Fdatabase"
+    denied = user_client.get("/case-result", follow_redirects=False)
+    assert denied.status_code == 303 and denied.headers["location"] == "/?denied=%2Fcase-result"
     assert user_client.get("/", follow_redirects=False).headers["location"] == "/bic-directory"
     assert user_client.get("/users", follow_redirects=False).status_code == 303
 
@@ -218,7 +218,7 @@ def test_idle_session_is_signed_out_with_reason():
     assert response.status_code == 401 and response.json()["reason"] == "idle"
     # the session is gone for good, even if activity resumes
     assert client.get("/api/me").status_code == 401
-    page = client.get("/database", follow_redirects=False)
+    page = client.get("/case-result", follow_redirects=False)
     assert page.status_code == 303 and page.headers["location"].startswith("/login?next=")
 
 
@@ -226,7 +226,7 @@ def test_idle_page_request_redirects_with_idle_reason():
     app, client = make_idle_client(300)
     sign_in(client, "admin", "Admin@123")
     age_sessions(app, 400)
-    page = client.get("/database", follow_redirects=False)
+    page = client.get("/case-result", follow_redirects=False)
     assert page.status_code == 303 and page.headers["location"].endswith("&reason=idle")
 
 

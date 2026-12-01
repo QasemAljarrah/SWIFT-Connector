@@ -148,13 +148,6 @@ def main():
                 page.click("#btn-next"); page.wait_for_timeout(2000)
                 check("BIC Directory paging works", True)
 
-        # Database
-        if visit(page, "/database", "Database Records", "Every screened message stored in PostgreSQL."):
-            caption(page, "Refresh records", "Reloading the latest records from the database.")
-            page.click("#refresh-button"); page.wait_for_timeout(2200)
-            rows = page.locator("tbody tr").count()
-            check("Database shows records", rows > 0, f"{rows} rows")
-
         # Case Result
         if visit(page, "/case-result", "Case Result", "Look up any screening case by reference, UETR, name or ID."):
             for f, d in (("hit", "Only cases that matched a sanctions entry."),
@@ -165,7 +158,6 @@ def main():
         # Other pages
         for path, title, desc in (
                 ("/mt-screening", "Message Screening", "Paste or import an MT or MX message and screen its parties."),
-                ("/screening", "Manual Screening", "Screen a single name against the AML engine."),
                 ("/reports", "Reports", "Screening statistics and exportable reports."),
                 ("/sftp-configuration", "SFTP Operations", "Automatic pick-up of message files from the SFTP server."),
                 ("/users", "Users & Permissions", "Application users, roles and what each one may access.")):

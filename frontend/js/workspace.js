@@ -93,8 +93,6 @@
     let canonical = rawPath;
     if (rawPath === '' || rawPath === '/' || rawPath === '/settings') {
       canonical = '/configuration';
-    } else if (rawPath === '/request') {
-      canonical = '/screening';
     }
 
     const navButtons = document.querySelectorAll('.navbar .d-flex .btn[href], .navbar nav .btn[href]');
@@ -198,11 +196,9 @@
     '/swift-configuration': 'settings.manage',
     '/system-configuration': ['settings.manage', 'sftp.operate'],
     '/oracle-export': 'settings.manage',
-    '/screening': 'screening.run',
     '/mt-screening': 'screening.run',
     '/high-risk': 'risk.view',
     '/bic-directory': 'bic.view',
-    '/database': 'records.view',
     '/case-result': 'cases.view',
     '/reports': 'reports.view',
     '/api/diagnostics/download': 'diagnostics.download',

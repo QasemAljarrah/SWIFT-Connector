@@ -153,7 +153,7 @@
 
   // ── Detection view ──────────────────────────────────────────────────────────
   // One detection = one screened value. Inside it, every alert returned by the
-  // screening API is listed one by one. Shared by Screen a customer, Message
+  // screening API is listed one by one. Shared by Message
   // Screening and Case Result.
   const LIST_NAMES = {
     un: 'UN Consolidated', watchlist_delta: 'Watchlist (delta)', watchlist: 'Watchlist', ofac: 'OFAC SDN', sdn: 'OFAC SDN',
@@ -189,13 +189,6 @@
     if (!record || typeof record !== 'object' || Array.isArray(record)) return record != null && !isEmpty(record);
     if (getScore(record) != null) return true;
     return Object.entries(record).some(([key, value]) => !nameKeys.test(key) && typeof value !== 'object' && !isEmpty(value));
-  }
-
-  function searchedName(body) {
-    const value = decode(body);
-    if (!value || typeof value !== 'object') return null;
-    const root = value.results || value.result || value;
-    return root && typeof root === 'object' && typeof root.name === 'string' && root.name.trim() ? root.name.trim() : null;
   }
 
   // One alert in a common shape, from an API record (and optional stored-detection values).
@@ -371,16 +364,6 @@
     }));
   }
 
-  // Screen a customer / Message Screening: one API response = one detection.
-  function renderDetectionResults(container, body, sortMode = 'score', options = {}) {
-    container.replaceChildren();
-    container.classList.add('alert-view');
-    renderDetection(container, {
-      value: options.value ?? searchedName(body), source: options.source, status: options.status,
-      alerts: alertsFromBody(body), sortMode,
-    });
-  }
-
   // Previous list view, kept for reference.
   function renderDetectionResultsClassic(container, body, sortMode = 'score') {
     const records = findRecords(body) || [];
@@ -415,7 +398,6 @@
     }
   }
 
-  window.renderDetectionResults = renderDetectionResults;
   window.ScreeningResults = { decode, findRecords, getScore, getLabel, humanize, readableFields,
     renderDetection, alertsFromBody, alertsFromStored, normalizeAlert };
 })();

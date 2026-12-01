@@ -185,12 +185,6 @@ def test_save_test_and_use_the_authenticated_api(tmp_path, monkeypatch):
     assert preview["requests"]["screening_request"]["body"]["name"] == "ACME LTD"
     assert preview["requests"]["auth_request"]["body"]["Password"] == "[REDACTED]"
 
-    server.calls.clear()
-    sent = client.post("/api/aml/send-request", headers=headers, json={"body": {"name": "JANE DOE"}})
-    assert sent.status_code == 200, sent.text
-    assert sent.json()["auth_flow"]["case_id"] == "C-77"
-    assert json.loads(next(c for c in server.calls if c["url"].startswith("http://aml.test/screen"))["body"])["name"] == "JANE DOE"
-
     # Saving the matcher settings from the engine tab keeps the authenticated API.
     client.post("/api/config", headers=headers, json={"alternative_screening_url": "http://m.test/match",
                                                       "alternative_screening_method": "POST",
@@ -207,8 +201,6 @@ def test_authenticated_mode_requires_full_urls(tmp_path, monkeypatch):
     assert "authentication" in response.json()["detail"]
 
 
-# ── Screen a customer: the score typed on the page is the one sent ──
-
 class MatcherServer:
     def __init__(self):
         self.bodies = []
@@ -216,38 +208,6 @@ class MatcherServer:
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.bodies.append(json.loads(request.content or b"{}"))
         return httpx.Response(200, json={"matches": []})
-
-
-def test_customer_screening_sends_the_score_and_fields_typed_on_the_page(tmp_path, monkeypatch):
-    server = MatcherServer()
-    client, headers = make_app(tmp_path, monkeypatch, server)
-    client.post("/api/config", headers=headers, json={
-        "alternative_screening_url": "http://m.test/match", "alternative_screening_method": "POST",
-        "alternative_screening_body_template": {"name": "{name}", "minimumNameScore": "50", "country": ""}})
-
-    response = client.post("/api/aml/send-request", headers=headers,
-                           json={"body": {"name": "JOHN SMITH", "minimumNameScore": 92, "country": "Jordan"}})
-    assert response.status_code == 200, response.text
-    assert server.bodies[-1] == {"name": "JOHN SMITH", "minimumNameScore": "92", "country": "Jordan"}
-
-    # Blank score: the global Message rules score is used, not the template's fixed 50.
-    client.post("/api/aml/send-request", headers=headers, json={"body": {"name": "A", "minimumNameScore": ""}})
-    assert server.bodies[-1]["minimumNameScore"] == str(client.get("/api/config").json()["default_minimum_score"])
-
-    bad = client.post("/api/aml/send-request", headers=headers, json={"body": {"name": "A", "minimumNameScore": 150}})
-    assert bad.status_code == 422
-
-
-def test_customer_screening_passes_the_score_to_the_auth_api(tmp_path, monkeypatch):
-    server = FakeServer()
-    client, headers = make_app(tmp_path, monkeypatch, server)
-    client.post("/api/auth-api", headers=headers,
-                json={"screening_api_mode": "authenticated", "auth_api": make_config(case_result_request={"enabled": False})})
-    response = client.post("/api/aml/send-request", headers=headers,
-                           json={"body": {"name": "JANE DOE", "minimumNameScore": "77"}})
-    assert response.status_code == 200, response.text
-    screen = next(c for c in server.calls if c["url"].startswith("http://aml.test/screen"))
-    assert json.loads(screen["body"])["minimumNameScore"] == 77
 
 
 # ── Server addresses are configuration, not code ──
@@ -284,5 +244,19 @@ def test_matcher_address_and_path_are_saved_separately(tmp_path, monkeypatch):
     assert saved.status_code == 200, saved.text
     assert saved.json()["alternative_base_url"] == "http://matcher.test:5001"
     assert saved.json()["alternative_screening_url"] == "/match"
-    client.post("/api/aml/send-request", headers=headers, json={"body": {"name": "A"}})
+    tested = client.post("/api/aml/test-connection", headers=headers)
+    assert tested.status_code == 200, tested.text
     assert server.bodies, "the matcher was called"
+
+
+# ── Removed features stay removed ──
+
+def test_customer_screening_and_database_pages_are_removed(tmp_path, monkeypatch):
+    client, headers = make_app(tmp_path, monkeypatch, MatcherServer())
+    for path in ("/screening", "/request", "/database"):
+        assert client.get(path, follow_redirects=False).status_code == 404, path
+    assert client.post("/api/aml/send-request", headers=headers, json={"body": {"name": "A"}}).status_code == 404
+    from backend.permissions import ALL_PERMISSIONS, LANDING_PAGES, clean_permissions
+    assert "records.view" not in ALL_PERMISSIONS
+    assert clean_permissions(["records.view", "cases.view"]) == ["cases.view"]
+    assert not {"/screening", "/database"} & {path for path, _ in LANDING_PAGES}

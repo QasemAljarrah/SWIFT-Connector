@@ -3,7 +3,6 @@
 Local FastAPI prototype with three UI pages:
 
 - **Configuration** (`/configuration`): AML base IP, authentication/screening/case methods and paths, auth request field names, username/password, and token response path.
-- **Screening** (`/screening`): reuses a valid configured Bearer session and authenticates only when the token is missing or expired. Its connection button can force a fresh authentication request.
 - **MT Message Screening** (`/mt-screening`): paste or import a text MT message, parse its tagged fields in the browser, and send one screening request per selected field through either the primary AML endpoint or the alternative matching API.
 - **MT Settings** (`/mt-configuration`): covers every MT category (1-9, plus the n9x common group and "Other"). Pick a message type on the left; its own screenable fields (parties, accounts, narrative tags) appear on the right. For each field choose Name / Account / Address / Full value, switch the type on, then **Save to database**. A global **minimum match score** (and an optional score per message type) is sent automatically as `minimumNameScore` in every MT screening request, for both the primary and the alternative API. Settings are stored in PostgreSQL tables `mt_screening_message_types`, `mt_screening_fields` and `mt_screening_options` (created automatically on first use, or by running `sql/mt_screening_settings.sql`), with a backup copy in `config/mt_configuration.json` used when the database is unavailable. Older flat settings files are migrated automatically.
 - **Case Results** (`/case-result`): one search box for a case ID, message reference, UETR, screened name or result ID. Choose **Both**, **AML API** or **Database**. AML API results show each detection with its watchlist, match type and a score bar. Database results show totals (all / hits / clear / errors, clickable as filters) and a list of stored screening results. Click a result to open a detail panel with its detections, the minimum score sent, message details, history timeline and the raw request/response.
@@ -11,7 +10,7 @@ Local FastAPI prototype with three UI pages:
 
 The Configuration page lets you select the MT API mode: the authenticated AML API or the no-auth alternative matcher. Connection defaults load automatically. The no-auth matcher is the only upstream screening connection. Its URL, method, and request template are saved in `config/connection_config.json`. The matcher connection check is unauthenticated and can be run directly from Configuration. Hosting, database, session and AML timeout settings are in `config/app_config.json`.
 
-MT screening persistence uses the existing PostgreSQL tables in `PGSCHEMA` (default `public`) and does not issue DDL. Set `database.connection_string` and `database.schema` in `config/app_config.json` (or from the Database tab in Configuration); defaults are localhost:5432, database `swift_screening`, user `swift_app`. The database role needs `USAGE` on the schema, `SELECT/INSERT/UPDATE` on the five existing SWIFT tables, and sequence usage for their identity columns. Each exact message is stored once by SHA-256; each screening execution creates a new result row, preserving prior results. `/api/aml/screen-mt` stores the original MT message, ordered raw field values/options, result, detections, and history around the existing AML request. Open **Database records** in the navigation to browse messages, the complete original content, parsed fields, every result and detection, request/response details, and history. The displayed PostgreSQL connection string masks its password. `/api/mt-messages/{message_id}` retrieves a stored message with its fields, all screening executions/detections, and history. Manual customer screening remains outside PostgreSQL persistence.
+MT screening persistence uses the existing PostgreSQL tables in `PGSCHEMA` (default `public`) and does not issue DDL. Set `database.connection_string` and `database.schema` in `config/app_config.json` (or from the Database tab in Configuration); defaults are localhost:5432, database `swift_screening`, user `swift_app`. The database role needs `USAGE` on the schema, `SELECT/INSERT/UPDATE` on the five existing SWIFT tables, and sequence usage for their identity columns. Each exact message is stored once by SHA-256; each screening execution creates a new result row, preserving prior results. `/api/aml/screen-mt` stores the original MT message, ordered raw field values/options, result, detections, and history around the existing AML request. `/api/mt-messages/{message_id}` retrieves a stored message with its fields, all screening executions/detections, and history.
 
 ## SFTP relay (Source → Destination)
 
@@ -81,10 +80,9 @@ Every page and API requires sign-in (`/login`). Signed-out page requests redirec
 
 | Permission | Grants |
 |---|---|
-| Run screening | Screening and Message Screening pages, sending screening requests |
+| Run screening | Message Screening page, screening MT and MX messages |
 | View case results / Decide held cases | Case Result, held messages and decision history / releasing or blocking held messages that BankBI does not decide |
 | SFTP operations | Secure Transfer Gateway → Operations: sync, inbox files, history, pause/resume polling (no settings) |
-| Database records | Stored messages, results, duplicate registry |
 | View / Edit high-risk countries | High Risk Countries list / adding countries |
 | BIC directory, Reports | Those pages |
 | Control Center & configuration | All configuration changes |
@@ -177,7 +175,6 @@ Use **Download diagnostic log** to get `connector-diagnostics.log` for troublesh
 - `GET/POST /api/mt-config` reads and saves per-message-type field selections (`{"types": {"MT103": {"enabled": true, "fields": ["59a:name"]}}}`) in PostgreSQL, mirrored to `config/mt_configuration.json`.
 - `POST /api/auth/auto-login` sends the configured auth request and creates a session.
 - `POST /api/auth/local-session` creates the connector's local session for MT screening when the no-auth alternative matcher is selected. It does not call the AML authentication endpoint.
-- `POST /api/aml/send-request` sends a configured screening request.
 - `POST /api/aml/screen-mt` persists and screens an MT message using the mode saved in Configuration (`primary` or `alternative`).
 - `GET /api/mt-messages/{message_id}` retrieves the stored MT message, parsed fields, prior screening results/detections, and history (authenticated session required).
 - `GET /api/mt-messages?limit=50&offset=0` lists recent saved message summaries (authenticated session required).

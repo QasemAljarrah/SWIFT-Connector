@@ -24,15 +24,13 @@ LEGACY_USER_ROLES = {"analyst", "viewer"}
 # ── Permission catalog (shown on the Users & permissions page) ────────────────
 PERMISSIONS: list[dict[str, str]] = [
     {"key": "screening.run", "group": "Operations", "label": "Run screening",
-     "description": "Customer screening and SWIFT message screening pages; send screening requests."},
+     "description": "Message Screening page; screen SWIFT MT and MX messages."},
     {"key": "cases.view", "group": "Operations", "label": "View case results",
      "description": "Open Case Result, the review queue and stored screening results."},
     {"key": "cases.decide", "group": "Operations", "label": "Decide held cases",
      "description": "Release or reject held messages that BankBI does not decide (held without a possible match). Requires “View case results”."},
     {"key": "sftp.operate", "group": "Operations", "label": "SFTP operations",
      "description": "Sync the inbox, browse remote files, view history and pause or resume polling."},
-    {"key": "records.view", "group": "Intelligence & data", "label": "Database records",
-     "description": "Browse stored SWIFT messages, parsed fields, results and duplicate registry."},
     {"key": "risk.view", "group": "Intelligence & data", "label": "View high-risk countries",
      "description": "Open the High Risk Countries list."},
     {"key": "risk.manage", "group": "Intelligence & data", "label": "Edit high-risk countries",
@@ -52,11 +50,11 @@ ALL_PERMISSIONS: tuple[str, ...] = tuple(item["key"] for item in PERMISSIONS)
 PERMISSION_REQUIRES = {"cases.decide": "cases.view", "risk.manage": "risk.view"}
 
 DEFAULT_USER_PERMISSIONS: tuple[str, ...] = (
-    "screening.run", "cases.view", "records.view", "risk.view", "bic.view", "reports.view",
+    "screening.run", "cases.view", "risk.view", "bic.view", "reports.view",
 )
 # Used only for accounts created by older versions with the read-only "viewer" role.
 LEGACY_VIEWER_PERMISSIONS: tuple[str, ...] = (
-    "cases.view", "records.view", "risk.view", "bic.view", "reports.view",
+    "cases.view", "risk.view", "bic.view", "reports.view",
 )
 
 # Pages in sidebar order; "/" sends a user to the first one they may open.
@@ -64,11 +62,9 @@ LANDING_PAGES: list[tuple[str, str]] = [
     ("/configuration", "settings.manage"),
     ("/swift-configuration", "settings.manage"),
     ("/system-configuration", "settings.manage"),
-    ("/screening", "screening.run"),
     ("/mt-screening", "screening.run"),
     ("/case-result", "cases.view"),
     ("/sftp-configuration", "sftp.operate"),
-    ("/database", "records.view"),
     ("/high-risk", "risk.view"),
     ("/bic-directory", "bic.view"),
     ("/reports", "reports.view"),
@@ -147,10 +143,9 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     # The Secure Transfer Gateway tab also holds SFTP operations.
     ({"GET"}, r"/system-configuration", ("settings.manage", "sftp.operate")),
     ({"GET"}, r"/oracle-export", ("settings.manage",)),
-    ({"GET"}, r"/(screening|request|mt-screening)", ("screening.run",)),
+    ({"GET"}, r"/mt-screening", ("screening.run",)),
     ({"GET"}, r"/case-result", ("cases.view",)),
     ({"GET"}, r"/sftp-configuration", ("sftp.operate",)),
-    ({"GET"}, r"/database", ("records.view",)),
     ({"GET"}, r"/high-risk", ("risk.view",)),
     ({"GET"}, r"/risk-sync(-log)?", ("risk.view",)),
     ({"GET"}, r"/bic-directory", ("bic.view",)),
@@ -186,7 +181,7 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     ({"POST"}, r"/api/aml/test-connection", ("screening.run", "settings.manage")),
 
     # Screening
-    ({"POST"}, r"/api/aml/(send-request|screen-mt|screen-message)", ("screening.run",)),
+    ({"POST"}, r"/api/aml/(screen-mt|screen-message)", ("screening.run",)),
     ({"POST"}, r"/api/messages/preview", ("screening.run",)),
     ({"POST"}, r"/api/mt-bic-detect", ("screening.run", "cases.view")),
     ({"POST"}, r"/api/duplicate-check", ("screening.run", "settings.manage")),
@@ -196,9 +191,9 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     # Reads the BankBI decisions now (the same check the background loop runs).
     ({"POST"}, r"/api/sftp/review-queue/check", ("cases.view",)),
     ({"POST"}, r"/api/sftp/review/[^/]+", ("cases.decide",)),
-    ({"GET"}, r"/api/screening-results(/[^/]+)?", ("cases.view", "records.view")),
-    ({"GET"}, r"/api/mt-messages(/.*)?", ("records.view", "cases.view", "screening.run")),
-    ({"GET"}, r"/api/duplicate-registry(/stats)?", ("records.view", "settings.manage")),
+    ({"GET"}, r"/api/screening-results(/[^/]+)?", ("cases.view",)),
+    ({"GET"}, r"/api/mt-messages(/.*)?", ("cases.view", "screening.run")),
+    ({"GET"}, r"/api/duplicate-registry(/stats)?", ("settings.manage",)),
 
     # SFTP operations
     ({"POST"}, r"/api/sftp/(sync|poll/toggle)", ("sftp.operate",)),
