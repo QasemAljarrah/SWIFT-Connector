@@ -690,3 +690,8 @@
 .cx-table thead .ds-sort:focus-visible { outline-color: #ffffff; }
 .cx-table tbody td, .cx-alert-table tbody td { border-bottom: 1px solid color-mix(in srgb, var(--ds-border) 70%, transparent); }
 .cx-table .cx-ref, .cx-alert-table .cx-alert-name { font-weight: 700; }
+
+/* Stronger striping in Case Results: rows are easier to follow across the wide table. */
+.cx-table, .cx-alert-table { --ds-row-alt: #dfe5ee; }
+[data-theme="dark"] .cx-table, [data-theme="dark"] .cx-alert-table { --ds-row-alt: #243042; }
+.cx-table tbody tr:hover > td, .cx-alert-table tbody tr.cx-alert-row:hover > td { background: color-mix(in srgb, var(--ds-primary) 12%, var(--ds-surface)); }
