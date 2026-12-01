@@ -11,9 +11,11 @@ from backend.tests.test_sftp import login_test_admin, make_test_settings
 
 def test_monitor_counts_activity_by_outcome():
     now = time.time()
+    # "Recent" records must fall in the current hour even when the test runs at hh:00-hh:02.
+    into_hour = now % 3600
     records = [
-        {"timestamp": now - 60, "status": "CLEAN", "filename": "a.txt", "message_type": "MT103", "detections_count": 0},
-        {"timestamp": now - 120, "status": "ON_HOLD", "review_state": "PENDING", "filename": "b.txt", "detections_count": 2},
+        {"timestamp": now - min(60, into_hour / 3), "status": "CLEAN", "filename": "a.txt", "message_type": "MT103", "detections_count": 0},
+        {"timestamp": now - min(120, into_hour / 2), "status": "ON_HOLD", "review_state": "PENDING", "filename": "b.txt", "detections_count": 2},
         {"timestamp": now - 3 * 3600, "status": "BLOCKED", "review_state": "REJECTED", "filename": "c.txt", "detections_count": 1},
         {"timestamp": now - 30 * 3600, "status": "ERROR", "filename": "old.txt"},
     ]

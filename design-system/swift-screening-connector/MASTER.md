@@ -41,6 +41,24 @@ Contrast checks: all text pairs ≥ 4.5:1 (most ≥ 5.3:1); control borders and 
 Legacy variable names (`--ink`, `--blue`, `--teal`, `--amber`, `--rose`, `--line`, …) are
 aliased to these tokens in `tokens.css` so existing page CSS keeps working.
 
+### Colour themes (palettes)
+Picked in the sidebar ("Colour theme") or on a page header ("Design theme"); saved in the browser
+(`localStorage.swift_palette`) and applied as `data-palette` on `<html>` before the page paints.
+A palette changes only the action colour (`--ds-primary*`, focus) and the sidebar (`--ds-nav-*`);
+status colours (success / warning / danger) and neutrals never change, so a hit looks the same in every theme.
+
+| Palette | Light primary | Dark primary | Sidebar (light) |
+|---|---|---|---|
+| Harbour (default) | `#2a5bb8` | `#7aa5f5` | `#14213a` |
+| Emerald | `#11694f` | `#5cc9a3` | `#0f2a24` |
+| Indigo | `#4b4fc4` | `#9a9dff` | `#1d1b45` |
+| Teal | `#0b6c80` | `#5ec6dc` | `#0d2830` |
+| Burgundy | `#8c2346` | `#ee8fae` | `#2d1220` |
+| Graphite | `#3d4654` | `#b7c1cf` | `#1e2329` |
+
+All verified AA: text on primary, primary text on surface and soft background, sidebar accent on sidebar.
+Low match scores and totals use neutral colours so they never read as a status.
+
 ## 3. Typography
 - **Font:** Inter (variable, bundled at `frontend/vendor/fonts/InterVariable.woff2`, SIL OFL).
   Fallback: Segoe UI, system-ui. Arabic falls back to Segoe UI / Tahoma (Inter has no Arabic glyphs).

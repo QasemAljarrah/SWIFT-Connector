@@ -84,7 +84,7 @@ function duplicateFlag(dup) {
   if (!dup || !dup.is_duplicate) return null;
   const tone = DUP_TONE[dup.risk_level] || 'high';
   const flag = h('span', `cx-dup-flag tone-${tone}`);
-  flag.append(h('span', 'cx-dup-flag-icon', '⧉'), h('span', '', 'Possible duplicate'));
+  flag.append(icon('dup'), h('span', '', 'Possible duplicate'));
   const levels = (dup.match_levels || []).map(level => DUP_LEVELS[level]?.label || level);
   flag.title = `${dup.headline || 'Possible duplicate payment'}${levels.length ? ` — ${levels.join(', ')}` : ''}`;
   return flag;
@@ -94,7 +94,7 @@ function duplicateFlag(dup) {
 function countryFlag(check) {
   if (!check || !check.hits || !check.hits.length) return null;
   const flag = h('span', `cx-dup-flag tone-${check.action === 'HOLD' ? 'high' : 'medium'}`);
-  flag.append(h('span', 'cx-dup-flag-icon', '⚑'), h('span', '', `High-risk country: ${check.hits.map(hit => hit.iso2).join(', ')}`));
+  flag.append(icon('flag'), h('span', '', `High-risk country: ${check.hits.map(hit => hit.iso2).join(', ')}`));
   flag.title = check.headline || '';
   return flag;
 }
@@ -233,6 +233,18 @@ function initials(name) {
 }
 
 function chip(text, className = '') { return h('span', `cr-chip ${className}`, text); }
+
+const ICON_PATHS = {
+  dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+  flag: '<path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5"/>',
+};
+/** Small decorative SVG icon (aria-hidden): the text next to it carries the meaning. */
+function icon(name) {
+  const span = h('span', 'cx-dup-flag-icon');
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]}</svg>`;
+  return span;
+}
 
 function jsonBlock(title, value, technical = true) {
   const details = h('details', 'cr-json');
@@ -449,8 +461,8 @@ function summaryStat(label, value) {
 }
 
 function emptyState(text, tone = '') {
-  const box = h('div', `cr-empty ${tone}`);
-  box.append(h('div', 'cr-empty-icon', tone === 'clear' ? '✓' : '∅'), h('div', '', text));
+  const box = h('div', `ds-state ds-state--empty cx-empty ${tone}`);
+  box.append(h('p', 'ds-state__text', text));
   return box;
 }
 
@@ -479,6 +491,12 @@ function updateKpis(totals, duplicateTotal) {
   $('kpi-clear').textContent = totals?.CLEAR || 0;
   $('kpi-error').textContent = totals?.ERROR || 0;
   $('kpi-dup').textContent = duplicateTotal ?? 0;
+  const counts = { all, hit: totals?.HIT || 0, clear: totals?.CLEAR || 0, error: totals?.ERROR || 0, dup: duplicateTotal || 0 };
+  document.querySelectorAll('.cx-filter').forEach(button => {
+    const share = all ? Math.round((counts[button.dataset.filter] || 0) / all * 100) : 0;
+    button.style.setProperty('--share', `${button.dataset.filter === 'all' ? 100 : share}%`);
+    button.title = button.dataset.filter === 'all' ? '' : `${share}% of all results`;
+  });
   const current = activeFilter();
   document.querySelectorAll('.cx-filter').forEach(button => {
     const on = button.dataset.filter === current;
@@ -494,31 +512,65 @@ function resultHeadline(item) {
   return 'No matches found';
 }
 
+/** One worklist row: status · payment · route · score · time. Opens the result drawer. */
 function resultRow(item) {
   const dup = item.duplicate_check;
-  const row = h('button', `cr-result cr-result-${String(item.screening_status || '').toLowerCase()}${dup?.is_duplicate ? ' is-duplicate' : ''}`);
+  const status = String(item.screening_status || '').toLowerCase();
+  const row = h('button', `cx-row cr-result-${status}${dup?.is_duplicate ? ' is-duplicate' : ''}`);
   row.type = 'button';
-  const left = h('div', 'cr-result-main');
-  const top = h('div', 'cr-result-top');
-  top.append(statusBadge(item.screening_status));
+  const reference = item.message_reference || `Message #${item.message_id}`;
+  row.setAttribute('aria-label', `${STATUS_WORDS[String(item.screening_status || '').toUpperCase()] || item.screening_status}: `
+    + `${reference}, ${resultHeadline(item)}. Open details.`);
+
+  const statusCell = h('span', 'cx-cell cx-cell-status');
+  statusCell.append(statusBadge(item.screening_status));
   const flag = duplicateFlag(dup);
-  if (flag) top.append(flag);
-  top.append(h('span', 'cr-type', item.message_type || 'MT'));
-  left.append(top);
-  left.append(h('strong', 'cx-result-ref', item.message_reference || `Message #${item.message_id}`));
-  left.append(h('div', 'cr-result-value', item.screened_value
-    ? `Screened “${item.screened_value}” · ${resultHeadline(item)}` : resultHeadline(item)));
-  const meta = h('div', 'cr-result-meta');
-  meta.append(chip(`Result #${item.result_id}`));
-  if (item.sender_bic) meta.append(chip(`${item.sender_bic} → ${item.receiver_bic || '?'}`));
-  if (item.uetr) meta.append(chip(`UETR ${String(item.uetr).slice(0, 8)}…`));
-  if (item.minimum_score) meta.append(chip(`Min score ${item.minimum_score}`));
-  left.append(meta);
-  const right = h('div', 'cr-result-side');
-  right.append(scoreRing(item.maximum_score), h('small', 'muted', formatDate(item.screened_at)));
-  row.append(left, right);
+  if (flag) statusCell.append(flag);
+
+  const main = h('span', 'cx-cell cx-cell-main');
+  main.append(h('strong', 'cx-result-ref', reference),
+    h('span', 'cx-result-sub', item.screened_value ? `“${item.screened_value}” · ${resultHeadline(item)}` : resultHeadline(item)));
+  const route = h('span', 'cx-cell-route');
+  route.append(h('span', 'cr-type', item.message_type || 'MT'));
+  if (item.sender_bic) {
+    route.append(h('span', 'cx-route', `${item.sender_bic} → ${item.receiver_bic || '?'}`));
+    route.title = `${item.sender_bic} → ${item.receiver_bic || '?'}${item.uetr ? ` · UETR ${item.uetr}` : ''}`;
+  }
+  main.append(route);
+
+  const score = h('span', 'cx-cell cx-cell-score num');
+  score.append(scoreMeter(item.maximum_score));
+
+  const when = h('span', 'cx-cell cx-cell-time num');
+  const time = document.createElement('time');
+  time.dateTime = item.screened_at || '';
+  time.textContent = shortDate(item.screened_at);
+  time.title = formatDate(item.screened_at);
+  when.append(time, h('small', 'muted', `#${item.result_id}`));
+
+  row.append(statusCell, main, score, when);
   row.addEventListener('click', () => openResult(item.result_id));
   return row;
+}
+
+/** Match score as a bar + number (comparable down a column), coloured by band. */
+function scoreMeter(score) {
+  const pct = score == null ? null : Math.max(0, Math.min(100, Number(score)));
+  const meter = h('span', `cx-score cr-level-${scoreLevel(score)}`);
+  meter.style.setProperty('--pct', `${pct ?? 0}%`);
+  meter.title = pct == null ? 'No score' : `Highest match score ${pct}`;
+  meter.append(h('span', 'cx-score-bar'), h('span', 'cx-score-value', pct == null ? '–' : String(Math.round(pct))));
+  return meter;
+}
+
+/** "10:07" for today, otherwise "30 Nov, 17:42". */
+function shortDate(value) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return '';
+  const today = new Date();
+  const sameDay = date.toDateString() === today.toDateString();
+  return sameDay ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 const BANKBI_STATE = {
@@ -906,3 +958,9 @@ if (caseLogoutBtn) {
   $('sftp-bankbi-check')?.addEventListener('click', event => checkBankbiNow(event.currentTarget));
   await Promise.all([loadSftpReviewQueue(), runSearch()]);
 })();
+
+// Colour theme picker in the page header (the same setting as the sidebar).
+document.addEventListener('DOMContentLoaded', () => {
+  const slot = document.getElementById('cx-palette-slot');
+  if (slot && window.SwiftUI?.paletteControl) slot.append(window.SwiftUI.paletteControl('Design theme'));
+});

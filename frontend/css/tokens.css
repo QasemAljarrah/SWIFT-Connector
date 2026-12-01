@@ -272,3 +272,89 @@
    Multiplier for translateX() slide-ins so drawers/sidebar mirror in RTL. */
 :root { --ds-dir: 1; }
 [dir="rtl"] { --ds-dir: -1; }
+
+/* ── Colour themes (palettes) ─────────────────────────────────────────────
+   Chosen in the sidebar; stored as data-palette on <html>. Each one changes the action
+   colour and the sidebar only, so status colours (clear / hold / hit) never change.
+   Every pair verified for WCAG AA in light and dark (see MASTER.md). */
+:root { --ds-brand: #2a5bb8; }
+[data-palette="emerald"]:not([data-theme="dark"]),
+[data-palette="emerald"] [data-theme="light"] {
+  --ds-primary: #11694f; --ds-primary-hover: #0c5841; --ds-primary-text: #0f5f48;
+  --ds-primary-soft: #e1f0ea; --ds-primary-soft-hover: color-mix(in srgb, #e1f0ea 80%, #11694f 20%);
+  --ds-focus: #11694f; --ds-focus-glow: rgba(17, 105, 79, 0.22);
+  --ds-nav-bg: #0f2a24; --ds-nav-bg-2: #12332b; --ds-nav-accent: #7fd8b6; --ds-nav-active: rgba(127, 216, 182, 0.16);
+  --ds-brand: #11694f;
+}
+[data-palette="emerald"][data-theme="dark"],
+[data-palette="emerald"] [data-theme="dark"] {
+  --ds-primary: #5cc9a3; --ds-primary-hover: #7dd6b7; --ds-on-primary: #06201a; --ds-primary-text: #6fd3b0;
+  --ds-primary-soft: #14302a; --ds-primary-soft-hover: color-mix(in srgb, #14302a 80%, #5cc9a3 20%);
+  --ds-focus: #6fd3b0; --ds-focus-glow: rgba(92, 201, 163, 0.3);
+  --ds-nav-bg: #0a1714; --ds-nav-bg-2: color-mix(in srgb, #0a1714 85%, #ffffff 4%); --ds-nav-accent: #7fd8b6; --ds-nav-active: rgba(127, 216, 182, 0.14);
+  --ds-brand: #11694f;
+}
+[data-palette="indigo"]:not([data-theme="dark"]),
+[data-palette="indigo"] [data-theme="light"] {
+  --ds-primary: #4b4fc4; --ds-primary-hover: #3e41a8; --ds-primary-text: #4346b3;
+  --ds-primary-soft: #e9e9fa; --ds-primary-soft-hover: color-mix(in srgb, #e9e9fa 80%, #4b4fc4 20%);
+  --ds-focus: #4b4fc4; --ds-focus-glow: rgba(75, 79, 196, 0.22);
+  --ds-nav-bg: #1d1b45; --ds-nav-bg-2: #232151; --ds-nav-accent: #aeb0ff; --ds-nav-active: rgba(174, 176, 255, 0.16);
+  --ds-brand: #4b4fc4;
+}
+[data-palette="indigo"][data-theme="dark"],
+[data-palette="indigo"] [data-theme="dark"] {
+  --ds-primary: #9a9dff; --ds-primary-hover: #b0b2ff; --ds-on-primary: #13123a; --ds-primary-text: #a9abff;
+  --ds-primary-soft: #24234a; --ds-primary-soft-hover: color-mix(in srgb, #24234a 80%, #9a9dff 20%);
+  --ds-focus: #a9abff; --ds-focus-glow: rgba(154, 157, 255, 0.3);
+  --ds-nav-bg: #100f24; --ds-nav-bg-2: color-mix(in srgb, #100f24 85%, #ffffff 4%); --ds-nav-accent: #aeb0ff; --ds-nav-active: rgba(174, 176, 255, 0.14);
+  --ds-brand: #4b4fc4;
+}
+[data-palette="teal"]:not([data-theme="dark"]),
+[data-palette="teal"] [data-theme="light"] {
+  --ds-primary: #0b6c80; --ds-primary-hover: #095a6b; --ds-primary-text: #0a6274;
+  --ds-primary-soft: #e0eff2; --ds-primary-soft-hover: color-mix(in srgb, #e0eff2 80%, #0b6c80 20%);
+  --ds-focus: #0b6c80; --ds-focus-glow: rgba(11, 108, 128, 0.22);
+  --ds-nav-bg: #0d2830; --ds-nav-bg-2: #10313a; --ds-nav-accent: #7dd3e6; --ds-nav-active: rgba(125, 211, 230, 0.16);
+  --ds-brand: #0b6c80;
+}
+[data-palette="teal"][data-theme="dark"],
+[data-palette="teal"] [data-theme="dark"] {
+  --ds-primary: #5ec6dc; --ds-primary-hover: #7fd3e4; --ds-on-primary: #04212a; --ds-primary-text: #6fcde0;
+  --ds-primary-soft: #13303a; --ds-primary-soft-hover: color-mix(in srgb, #13303a 80%, #5ec6dc 20%);
+  --ds-focus: #6fcde0; --ds-focus-glow: rgba(94, 198, 220, 0.3);
+  --ds-nav-bg: #081619; --ds-nav-bg-2: color-mix(in srgb, #081619 85%, #ffffff 4%); --ds-nav-accent: #7dd3e6; --ds-nav-active: rgba(125, 211, 230, 0.14);
+  --ds-brand: #0b6c80;
+}
+[data-palette="burgundy"]:not([data-theme="dark"]),
+[data-palette="burgundy"] [data-theme="light"] {
+  --ds-primary: #8c2346; --ds-primary-hover: #751c3a; --ds-primary-text: #83213f;
+  --ds-primary-soft: #f6e4ea; --ds-primary-soft-hover: color-mix(in srgb, #f6e4ea 80%, #8c2346 20%);
+  --ds-focus: #8c2346; --ds-focus-glow: rgba(140, 35, 70, 0.22);
+  --ds-nav-bg: #2d1220; --ds-nav-bg-2: #371627; --ds-nav-accent: #f4a7c0; --ds-nav-active: rgba(244, 167, 192, 0.16);
+  --ds-brand: #8c2346;
+}
+[data-palette="burgundy"][data-theme="dark"],
+[data-palette="burgundy"] [data-theme="dark"] {
+  --ds-primary: #ee8fae; --ds-primary-hover: #f3a8c1; --ds-on-primary: #2a0a17; --ds-primary-text: #f19bb7;
+  --ds-primary-soft: #3a1a27; --ds-primary-soft-hover: color-mix(in srgb, #3a1a27 80%, #ee8fae 20%);
+  --ds-focus: #f19bb7; --ds-focus-glow: rgba(238, 143, 174, 0.3);
+  --ds-nav-bg: #170a10; --ds-nav-bg-2: color-mix(in srgb, #170a10 85%, #ffffff 4%); --ds-nav-accent: #f4a7c0; --ds-nav-active: rgba(244, 167, 192, 0.14);
+  --ds-brand: #8c2346;
+}
+[data-palette="graphite"]:not([data-theme="dark"]),
+[data-palette="graphite"] [data-theme="light"] {
+  --ds-primary: #3d4654; --ds-primary-hover: #2f3742; --ds-primary-text: #3a4350;
+  --ds-primary-soft: #e6e9ee; --ds-primary-soft-hover: color-mix(in srgb, #e6e9ee 80%, #3d4654 20%);
+  --ds-focus: #3d4654; --ds-focus-glow: rgba(61, 70, 84, 0.22);
+  --ds-nav-bg: #1e2329; --ds-nav-bg-2: #252b32; --ds-nav-accent: #c9d1dc; --ds-nav-active: rgba(201, 209, 220, 0.16);
+  --ds-brand: #3d4654;
+}
+[data-palette="graphite"][data-theme="dark"],
+[data-palette="graphite"] [data-theme="dark"] {
+  --ds-primary: #b7c1cf; --ds-primary-hover: #c9d1dc; --ds-on-primary: #14181d; --ds-primary-text: #c3ccd8;
+  --ds-primary-soft: #262c34; --ds-primary-soft-hover: color-mix(in srgb, #262c34 80%, #b7c1cf 20%);
+  --ds-focus: #c3ccd8; --ds-focus-glow: rgba(183, 193, 207, 0.3);
+  --ds-nav-bg: #101317; --ds-nav-bg-2: color-mix(in srgb, #101317 85%, #ffffff 4%); --ds-nav-accent: #c9d1dc; --ds-nav-active: rgba(201, 209, 220, 0.14);
+  --ds-brand: #3d4654;
+}

@@ -563,10 +563,63 @@
   }
 
   // Shared helpers for page scripts.
-  window.SwiftUI = { csrfToken, toast, initials, svgIcon, techView };
+  window.SwiftUI = { csrfToken, toast, initials, svgIcon, techView, setPalette, paletteControl };
 
   // ── 9. Run Initializers ─────────────────────────────────────────────────────
   initTheme();
+
+  // Colour themes (tokens.css [data-palette]). Status colours stay the same in every theme.
+  const PALETTES = [
+    ['harbour', 'Harbour (navy)', '#2a5bb8'], ['emerald', 'Emerald', '#11694f'], ['indigo', 'Indigo', '#4b4fc4'],
+    ['teal', 'Teal', '#0b6c80'], ['burgundy', 'Burgundy', '#8c2346'], ['graphite', 'Graphite', '#3d4654'],
+  ];
+  const PALETTE_KEY = 'swift_palette';
+
+  function currentPalette() {
+    const saved = localStorage.getItem(PALETTE_KEY);
+    return PALETTES.some(([id]) => id === saved) ? saved : 'harbour';
+  }
+
+  function setPalette(id) {
+    if (!PALETTES.some(([key]) => key === id)) return;
+    localStorage.setItem(PALETTE_KEY, id);
+    document.documentElement.setAttribute('data-palette', id);
+    document.querySelectorAll('select[data-palette-select]').forEach(select => { select.value = id; });
+    document.querySelectorAll('[data-palette-swatch]').forEach(swatch => {
+      swatch.style.background = PALETTES.find(([key]) => key === id)[2];
+    });
+    document.dispatchEvent(new CustomEvent('swift:palette', { detail: id }));
+  }
+
+  // A labelled <select> for any container (sidebar, page headers).
+  function paletteControl(label = 'Colour theme') {
+    const wrap = document.createElement('label');
+    wrap.className = 'palette-picker';
+    const text = document.createElement('span');
+    text.className = 'palette-picker__label';
+    text.textContent = label;
+    const row = document.createElement('span');
+    row.className = 'palette-picker__row';
+    const swatch = document.createElement('span');
+    swatch.className = 'palette-picker__swatch';
+    swatch.setAttribute('aria-hidden', 'true');
+    swatch.dataset.paletteSwatch = '';
+    const select = document.createElement('select');
+    select.className = 'form-select form-select-sm';
+    select.dataset.paletteSelect = '';
+    for (const [id, name] of PALETTES) select.add(new Option(name, id));
+    select.addEventListener('change', () => setPalette(select.value));
+    row.append(swatch, select);
+    wrap.append(text, row);
+    queueMicrotask(() => setPalette(currentPalette()));
+    return wrap;
+  }
+
+  function addPalettePicker() {
+    const box = document.querySelector('.sidebar-theme-toggle');
+    if (!box || box.querySelector('[data-palette-select]')) return;
+    box.append(paletteControl());
+  }
 
   // Skip link: lets keyboard users jump past the sidebar to the page content.
   function addSkipLink() {
@@ -582,6 +635,7 @@
 
   function onReady() {
     addSkipLink();
+    addPalettePicker();
     initTheme();
     bindThemeButtons();
     highlightActiveNav();

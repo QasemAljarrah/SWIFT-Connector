@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>System Configuration - SWIFT Screening Connector</title>
-  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=1" rel="stylesheet">
-  <link href="/static/css/style.css?v=11" rel="stylesheet">
-  <link href="/static/css/theme.css?v=2" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
-  <link href="/static/css/settings.css?v=41" rel="stylesheet">
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=3" rel="stylesheet">
+  <link href="/static/css/style.css?v=12" rel="stylesheet">
+  <link href="/static/css/theme.css?v=4" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
+  <link href="/static/css/settings.css?v=43" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
       document.documentElement.setAttribute('data-bs-theme', t);
+      document.documentElement.setAttribute('data-palette', localStorage.getItem('swift_palette') || 'harbour');
       if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
         document.documentElement.classList.add('sidebar-collapsed');
         document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
@@ -35,7 +36,7 @@
     <div class="sidebar-section-heading">OPERATIONS</div>
     <a class="btn btn-outline-secondary btn-sm" href="/configuration">
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
-      Control Center
+      System monitor
     </a>
     <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
@@ -98,7 +99,7 @@
       <p class="eyebrow">System</p>
       <h1>System configuration</h1>
     </div>
-    <a class="btn btn-outline-primary cc-run-checks" href="/configuration">Back to Control Center</a>
+    <a class="btn btn-outline-primary cc-run-checks" href="/configuration">Back to System monitor</a>
   </header>
 
   <div class="cc-tabbar">
@@ -871,6 +872,6 @@
 <script src="/static/js/system-config.js?v=6"></script>
 <script src="/static/js/gateway-ops.js?v=3"></script>
 <script src="/static/js/auth-api.js?v=9"></script>
-<script src="/static/js/workspace.js?v=18"></script>
+<script src="/static/js/workspace.js?v=19"></script>
 </body>
 </html>
