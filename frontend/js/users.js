@@ -152,7 +152,7 @@
       const count = (user.permissions || []).filter((key) => regular.some((perm) => perm.key === key)).length;
       access.appendChild(el('span', 'um-perm-count',
         user.role === 'admin' ? 'Full access' : count + ' of ' + regular.length + ' permissions'));
-      if (user.role !== 'admin') access.appendChild(el('span', 'um-format-badge', formatLabel(user.permissions || [])));
+      access.appendChild(el('span', 'um-format-badge', formatLabel(user.permissions || [])));
 
       const status = el('td');
       if (!user.is_active) status.appendChild(el('span', 'status-badge inactive', 'Inactive'));
@@ -226,15 +226,14 @@
     const group = el('div', 'perm-formats');
     group.setAttribute('role', 'radiogroup');
     group.setAttribute('aria-label', 'Message formats this user may screen and see');
-    const current = isAdmin ? 'MT and MX' : formatLabel([...state.permissions]);
+    const current = formatLabel([...state.permissions]);
     FORMATS.forEach(([label, keys]) => {
-      const option = el('label', 'perm-format' + (label === current ? ' checked' : '') + (isAdmin ? ' disabled' : ''));
+      const option = el('label', 'perm-format' + (label === current ? ' checked' : ''));
       const input = el('input', 'form-check-input');
       input.type = 'radio';
       input.name = 'perm-format';
       input.value = label;
       input.checked = label === current;
-      input.disabled = isAdmin;
       input.addEventListener('change', () => {
         state.permissions.delete('format.mt');
         state.permissions.delete('format.mx');
@@ -247,7 +246,8 @@
     });
     section.appendChild(group);
     section.appendChild(el('div', 'perm-item-desc perm-formats-help',
-      'Which messages this user may screen, and whose cases they see in Case Result.'));
+      isAdmin ? 'Administrators have every other permission, but can be limited to MT or MX messages.'
+        : 'Which messages this user may screen, and whose cases they see in Case Result.'));
   }
 
   function togglePermission(key, on) {
@@ -436,7 +436,8 @@
           payload.role = state.role;
           payload.is_active = $('f-active').checked;
         }
-        if (state.role === 'user') payload.permissions = permissions;
+        // Administrators: only the message formats matter, but the list is kept as chosen.
+        payload.permissions = permissions;
         if (password) payload.password = password;
         await api('/api/users/' + user.user_id, { method: 'PATCH', body: payload });
         ui.toast('Changes to “' + user.username + '” saved.', 'success');

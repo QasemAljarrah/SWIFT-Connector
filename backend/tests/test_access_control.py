@@ -323,3 +323,24 @@ def test_message_formats_limit_screening_and_cases():
     assert user.get("/api/cases?message_family=MX").status_code == 403
     catalog = user.get("/api/screening-results/filters").json()
     assert catalog["formats"] == ["MT"] and all(field["id"] != "message_family" for field in catalog["fields"])
+
+
+def test_administrators_can_be_limited_to_one_message_format():
+    from backend.permissions import ALL_PERMISSIONS, effective_permissions, message_formats
+    assert effective_permissions("admin", None) == list(ALL_PERMISSIONS)                # default: everything
+    mx_admin = effective_permissions("admin", ["format.mx"])
+    assert "format.mt" not in mx_admin and "settings.manage" in mx_admin and "cases.decide" in mx_admin
+    assert message_formats("admin", ["format.mx"]) == {"MX"}
+
+    app, client = make_client()
+    _, token = sign_in(client, "admin", "Admin@123")
+    created = client.post("/api/users", headers={"X-CSRF-Token": token}, json={
+        "username": "mxadmin", "password": "Passw0rd!", "role": "admin", "permissions": ["format.mx"]})
+    assert created.status_code in (200, 201), created.text
+    assert "format.mt" not in created.json()["user"]["permissions"]
+    other = TestClient(app)
+    _, other_token = sign_in(other, "mxadmin", "Passw0rd!")
+    mt = "{1:F01BANKDEFFAXXX0000000000}{2:I103BANKJOAXXXXXN}{4:\n:20:REF1\n:59:/1\nJOHN\n-}"
+    refused = other.post("/api/messages/preview", headers={"X-CSRF-Token": other_token}, json={"raw_message": mt})
+    assert refused.status_code == 403 and "only work with MX" in refused.json()["detail"]
+    assert other.get("/api/users").status_code == 200                                  # still an administrator

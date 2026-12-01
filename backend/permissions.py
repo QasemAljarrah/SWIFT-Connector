@@ -114,7 +114,9 @@ def default_permissions_for(stored_role: str | None) -> list[str]:
 
 def effective_permissions(role: str | None, permissions: Iterable[str] | None) -> list[str]:
     if normalize_role(role) == ROLE_ADMIN:
-        return list(ALL_PERMISSIONS)
+        # Administrators have everything, except that they too can be limited to MT or MX.
+        chosen = set(clean_permissions(permissions)) & set(FORMAT_PERMISSIONS.values())
+        return [p for p in ALL_PERMISSIONS if p not in FORMAT_PERMISSIONS.values() or p in chosen]
     return clean_permissions(permissions)
 
 
