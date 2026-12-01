@@ -1,5 +1,6 @@
 import asyncio
 import os
+import tempfile
 import re
 from copy import deepcopy
 from datetime import date
@@ -1460,6 +1461,48 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             )
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
+
+    BIC_UPLOAD_LIMIT = 600 * 1024 * 1024        # the full SWIFTRef file is about 100-200 MB
+
+    @app.post("/api/bic-directory/import")
+    async def import_bic_directory_file(request: Request, filename: str = Query(default="", max_length=255)):
+        """Load a SWIFTRef BIC directory TXT file sent as the raw request body; replaces the directory."""
+        from . import import_bic_directory as bic_import
+        check_csrf(request)
+        if not filename.lower().endswith((".txt", ".tsv", ".dat")):
+            raise HTTPException(422, "Choose the BIC directory TXT file from SWIFTRef (a .txt file).")
+        declared = int(request.headers.get("content-length") or 0)
+        if declared > BIC_UPLOAD_LIMIT:
+            raise HTTPException(413, "The file is larger than 600 MB.")
+        handle = tempfile.NamedTemporaryFile(prefix="bicdir-", suffix=".txt", delete=False)
+        size = 0
+        try:
+            with handle:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > BIC_UPLOAD_LIMIT:
+                        raise HTTPException(413, "The file is larger than 600 MB.")
+                    handle.write(chunk)
+            if not size:
+                raise HTTPException(422, "The file is empty.")
+            identity = resolve_identity(request)
+            try:
+                stats = await asyncio.to_thread(bic_import.import_bic_file, handle.name, app.state.settings)
+            except bic_import.BicFileError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            except Exception as exc:                                    # database errors: no details to the browser
+                diagnostics_logger.warning("bic_directory_import_failed file=%s error=%s", filename, type(exc).__name__)
+                raise HTTPException(503, "The BIC directory could not be loaded into the database. "
+                                         "The previous directory is unchanged.") from exc
+            diagnostics_logger.info("bic_directory_import user=%s file=%s bytes=%d records=%d skipped=%d",
+                                    identity.username if identity else "-", filename, size,
+                                    stats["total_records"], stats["skipped_lines"])
+            return {"file": filename, "bytes": size, **stats}
+        finally:
+            try:
+                os.unlink(handle.name)
+            except OSError:
+                pass
 
     @app.get("/api/bic-directory/{bic_id}")
     async def get_bic_detail(bic_id: int):

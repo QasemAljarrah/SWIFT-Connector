@@ -354,3 +354,27 @@
   font-size: 16px;
   color: var(--blue);
 }
+
+/* ── Load the BIC directory file ── */
+.bic-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.bic-load-btn { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; font-weight: 600; }
+.bic-load-dialog { inline-size: min(560px, calc(100vw - 32px)); }
+.bic-drop {
+  display: grid; justify-items: center; gap: 6px; padding: 28px 20px; margin: 0; text-align: center; cursor: pointer;
+  border: 2px dashed var(--ds-border-strong); border-radius: var(--ds-radius-lg); background: var(--ds-surface-sunken);
+  color: var(--ds-text-secondary); transition: border-color .15s, background .15s;
+}
+.bic-drop:hover, .bic-drop.is-over { border-color: var(--ds-primary); background: var(--ds-primary-soft); }
+.bic-drop:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.bic-drop.has-file { border-style: solid; border-color: var(--ds-primary); color: var(--ds-text); }
+.bic-drop-title { font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+.bic-drop-hint { font-size: var(--ds-fs-xs); color: var(--ds-text-muted); }
+.bic-load-progress { display: grid; gap: 8px; }
+.bic-load-progress .progress { height: 8px; }
+.bic-load-step { margin: 0; font-size: var(--ds-fs-sm); color: var(--ds-text-secondary); }
+.bic-load-result { margin-top: 4px; padding: 14px 16px; border-radius: var(--ds-radius-md); border: 1px solid var(--ds-border);
+  border-inline-start: 4px solid var(--ds-success); background: var(--ds-surface-sunken); }
+.bic-load-result-title { margin: 0 0 10px; font-weight: 600; }
+.bic-load-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; }
+.bic-load-facts dt { font-size: var(--ds-fs-xs); font-weight: 500; color: var(--ds-text-muted); }
+.bic-load-facts dd { margin: 0; font-size: var(--ds-fs-lg); font-weight: 600; font-variant-numeric: tabular-nums; }

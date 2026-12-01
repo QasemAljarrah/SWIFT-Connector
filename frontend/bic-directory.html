@@ -6,7 +6,7 @@
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet">
   <link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=12" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
   <link href="/static/css/_risk_modal.css?v=3" rel="stylesheet">
-  <link href="/static/css/_bic_directory.css?v=2" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
+  <link href="/static/css/_bic_directory.css?v=3" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -106,7 +106,37 @@
       <h1>SWIFT BIC Directory</h1>
       <p>Official bank directory containing Bank Identifier Codes (BIC), institution names, branch details, cities, and countries loaded from SWIFTRef.</p>
     </div>
+    <button type="button" class="btn btn-light bic-load-btn" id="bic-load-btn" data-requires="bic.manage" aria-haspopup="dialog">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+      Load bank file
+    </button>
   </header>
+
+  <dialog class="ds-dialog bic-load-dialog" id="bic-load-dialog" aria-labelledby="bic-load-title">
+    <form method="dialog" id="bic-load-form" novalidate>
+      <h2 class="h5" id="bic-load-title">Load the BIC directory file</h2>
+      <p class="muted mb-3">Choose the SWIFTRef BIC directory TXT file. A <strong>FULL</strong> file replaces the whole directory;
+        a <strong>DELTA</strong> file applies only its changes (added, changed and deleted banks).</p>
+      <label class="bic-drop" id="bic-drop" for="bic-file">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+        <span class="bic-drop-title" id="bic-drop-title">Drop the file here or <u>browse</u></span>
+        <span class="bic-drop-hint" id="bic-drop-hint">e.g. BICDIR2018_V1_FULL_20220527.txt · up to 600 MB</span>
+        <input type="file" id="bic-file" accept=".txt,.tsv,.dat,text/plain" class="visually-hidden">
+      </label>
+      <div class="bic-load-progress d-none" id="bic-load-progress" aria-live="polite">
+        <div class="progress" role="progressbar" aria-label="Loading the file" aria-valuemin="0" aria-valuemax="100" id="bic-load-bar-wrap">
+          <div class="progress-bar" id="bic-load-bar" style="width:0%"></div>
+        </div>
+        <p class="bic-load-step" id="bic-load-step"></p>
+      </div>
+      <div class="alert alert-danger d-none mt-3 mb-0" id="bic-load-error" role="alert"></div>
+      <div class="bic-load-result d-none" id="bic-load-result" role="status"></div>
+      <div class="ds-dialog__actions">
+        <button type="button" class="btn btn-outline-secondary" id="bic-load-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="bic-load-start" disabled>Load file</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- KPI Cards -->
   <div class="bic-kpis">
@@ -209,6 +239,7 @@
 </div>
 
 <script src="/static/js/bic-directory.js?v=20261123-auth"></script>
+<script src="/static/js/bic-import.js?v=1"></script>
 <script src="/static/js/workspace.js?v=22"></script>
 </body>
 </html>

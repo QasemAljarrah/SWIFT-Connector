@@ -37,6 +37,8 @@ PERMISSIONS: list[dict[str, str]] = [
      "description": "Add countries to the high-risk list. Requires “View high-risk countries”."},
     {"key": "bic.view", "group": "Intelligence & data", "label": "BIC directory",
      "description": "Search the SWIFT BIC directory."},
+    {"key": "bic.manage", "group": "Intelligence & data", "label": "Load the BIC directory file",
+     "description": "Upload a new SWIFTRef BIC directory file, which replaces the whole directory. Requires “BIC directory”."},
     {"key": "reports.view", "group": "Intelligence & data", "label": "Reports",
      "description": "Generate and export operational reports."},
     {"key": "settings.manage", "group": "System", "label": "Control Center & configuration",
@@ -45,7 +47,7 @@ PERMISSIONS: list[dict[str, str]] = [
 ALL_PERMISSIONS: tuple[str, ...] = tuple(item["key"] for item in PERMISSIONS)
 
 # Permissions that only make sense together with another one.
-PERMISSION_REQUIRES = {"cases.decide": "cases.view", "risk.manage": "risk.view"}
+PERMISSION_REQUIRES = {"cases.decide": "cases.view", "risk.manage": "risk.view", "bic.manage": "bic.view"}
 
 DEFAULT_USER_PERMISSIONS: tuple[str, ...] = (
     "screening.run", "cases.view", "risk.view", "bic.view", "reports.view",
@@ -202,6 +204,7 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     ({"GET"}, r"/api/risk-sync", ("risk.manage",)),
     ({"POST"}, r"/api/risk-sync/(config|test|run|import)", ("risk.manage",)),
     ({"GET"}, r"/api/risk-sync/(status|runs|runs/[^/]+|changes)", ("risk.view",)),
+    ({"POST"}, r"/api/bic-directory/import", ("bic.manage",)),
     ({"GET"}, r"/api/bic-directory(/[^/]+)?", ("bic.view",)),
     # The configuration report lists endpoints and connection details: technical users only.
     ({"GET"}, r"/api/reports/configuration", ("settings.manage",)),
