@@ -50,11 +50,23 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SWIFT-Screening-Connecto
 FATF_BLACK = "https://www.fatf-gafi.org/en/topics/high-risk-and-other-monitored-jurisdictions/call-for-action.html"
 FATF_GREY = "https://www.fatf-gafi.org/en/topics/high-risk-and-other-monitored-jurisdictions/increased-monitoring.html"
 
+# fatf-gafi.org sits behind a Cloudflare browser check, so no program can download it. HM Treasury
+# republishes both FATF lists on GOV.UK after every FATF plenary (three times a year) and GOV.UK has
+# an official JSON content API for programs. The notice is read through that API.
+GOVUK_FATF_NOTICE = ("https://www.gov.uk/government/publications/"
+                     "money-laundering-advisory-notice-high-risk-third-countries--2")
+GOVUK_BLACK_HEADING = "High-Risk Jurisdictions subject to a Call for Action"
+GOVUK_GREY_HEADING = "Jurisdictions under Increased Monitoring"
+BLOCKED_HOSTS = ("fatf-gafi.org",)         # sites that refuse automated downloads
+STALE_AFTER_DAYS = 150                     # FATF plenaries are about four months apart
+
 DEFAULT_SOURCE: dict[str, Any] = {
     "id": "", "name": "", "url": "", "enabled": True,
     "category": "Grey List", "risk_level": "HIGH",
     "fatf_status": "", "action_required": "", "sanctions_regime": "",
     "start_text": "", "end_text": "",           # only read the part of the page between these
+    "list_heading": "",                         # only read the list right under this heading
+    "replaced_url": "",                         # earlier link, when a blocked site was replaced
     "remove_missing": False,                    # switch off countries no longer on this list
     "overwrite_manual": False,                  # may change countries added by hand
 }
@@ -65,10 +77,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "timeout_seconds": 30, "proxy": "", "verify_tls": True,
     "enabled_at": None,
     "sources": [
-        {**DEFAULT_SOURCE, "id": "fatf-black", "name": "FATF - Call for action", "url": FATF_BLACK,
+        {**DEFAULT_SOURCE, "id": "fatf-black", "name": "FATF - Call for action (HM Treasury notice)",
+         "url": GOVUK_FATF_NOTICE, "list_heading": GOVUK_BLACK_HEADING,
          "category": "Black List", "risk_level": "CRITICAL",
          "fatf_status": "High-Risk Jurisdiction (Call for Action)", "action_required": "Counter-measures / EDD"},
-        {**DEFAULT_SOURCE, "id": "fatf-grey", "name": "FATF - Increased monitoring", "url": FATF_GREY,
+        {**DEFAULT_SOURCE, "id": "fatf-grey", "name": "FATF - Increased monitoring (HM Treasury notice)",
+         "url": GOVUK_FATF_NOTICE, "list_heading": GOVUK_GREY_HEADING,
          "category": "Grey List", "risk_level": "HIGH",
          "fatf_status": "Jurisdiction under Increased Monitoring", "action_required": "Enhanced Due Diligence (EDD)"},
     ],
@@ -139,6 +153,8 @@ def clean_source(raw: dict[str, Any], index: int = 0) -> dict[str, Any]:
     source["sanctions_regime"] = _text(source["sanctions_regime"], 255)
     source["start_text"] = _text(source["start_text"], 300)
     source["end_text"] = _text(source["end_text"], 300)
+    source["list_heading"] = _text(source["list_heading"], 300)
+    source["replaced_url"] = str(source["replaced_url"] or "").strip()[:2048]
     source["remove_missing"] = bool(source["remove_missing"])
     source["overwrite_manual"] = bool(source["overwrite_manual"])
     return source
@@ -185,6 +201,29 @@ def clean_config(raw: dict[str, Any], stored: dict[str, Any] | None = None) -> d
     return config
 
 
+def _host(url: str) -> str:
+    from urllib.parse import urlparse
+    return (urlparse(url).hostname or "").lower()
+
+
+def migrate_blocked_source(source: dict[str, Any]) -> dict[str, Any]:
+    """A FATF source on fatf-gafi.org can never be downloaded (Cloudflare browser check).
+
+    The two built-in FATF sources move to the HM Treasury notice on GOV.UK, which carries the
+    same two lists; the original link is kept in ``replaced_url``. Other sources are unchanged.
+    """
+    host = _host(str(source.get("url") or ""))
+    if not any(host == blocked or host.endswith("." + blocked) for blocked in BLOCKED_HOSTS):
+        return source
+    heading = {"fatf-black": GOVUK_BLACK_HEADING, "fatf-grey": GOVUK_GREY_HEADING}.get(str(source.get("id")))
+    if heading is None:
+        return source
+    name = str(source.get("name") or "")
+    return {**source, "replaced_url": source.get("url"), "url": GOVUK_FATF_NOTICE, "list_heading": heading,
+            "start_text": "", "end_text": "",
+            "name": name if "HM Treasury" in name else f"{name} (HM Treasury notice)".strip()}
+
+
 class SyncSettings:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -198,7 +237,8 @@ class SyncSettings:
         if not isinstance(data, dict):
             return json.loads(json.dumps(DEFAULT_CONFIG))
         config = {**DEFAULT_CONFIG, **data}
-        config["sources"] = [{**DEFAULT_SOURCE, **s} for s in (data.get("sources") or []) if isinstance(s, dict)]
+        config["sources"] = [migrate_blocked_source({**DEFAULT_SOURCE, **s})
+                             for s in (data.get("sources") or []) if isinstance(s, dict)]
         return config
 
     def save(self, raw: dict[str, Any]) -> dict[str, Any]:
@@ -279,11 +319,22 @@ def download(url: str, config: dict[str, Any]) -> tuple[bytes, str]:
             return path.read_bytes(), ""
         except OSError as exc:
             raise SyncError(f"Could not read the file {path}: {exc.strerror or exc}") from None
+    host = _host(url)
+    if any(host == blocked or host.endswith("." + blocked) for blocked in BLOCKED_HOSTS):
+        raise SyncError(f"{host} blocks automated downloads (a Cloudflare browser check), so it cannot be "
+                        "updated automatically. Use the HM Treasury notice on GOV.UK (the default FATF sources), "
+                        "or paste the list under \"Load a list by hand\".")
+    if host == "www.gov.uk":
+        return _govuk_notice(url, config)
+    return _http_get(url, config)
+
+
+def _http_get(url: str, config: dict[str, Any], accept: str = "text/html,application/json,text/csv,*/*") -> tuple[bytes, str]:
     import httpx
     try:
         with httpx.Client(timeout=float(config.get("timeout_seconds") or 30), follow_redirects=True,
                           verify=bool(config.get("verify_tls", True)), proxy=config.get("proxy") or None,
-                          headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/json,text/csv,*/*"}) as client:
+                          headers={"User-Agent": USER_AGENT, "Accept": accept}) as client:
             with client.stream("GET", url) as response:
                 chunks, size = [], 0
                 for chunk in response.iter_bytes():
@@ -305,6 +356,67 @@ def download(url: str, config: dict[str, Any]) -> tuple[bytes, str]:
         raise SyncError(f"No answer within {config.get('timeout_seconds') or 30} seconds.") from None
     except httpx.HTTPError as exc:
         raise SyncError(f"Could not download the link: {type(exc).__name__}: {exc}"[:400]) from None
+
+
+GOVUK_META = re.compile(r"<!-- govuk-notice updated=(?P<updated>[^ ]*) title=(?P<title>.*?) -->")
+
+
+def _govuk_api_url(url: str) -> str:
+    """A GOV.UK page link as its content API link (https://www.gov.uk/api/content/<path>)."""
+    from urllib.parse import urlparse
+    path = urlparse(url).path.rstrip("/")
+    return url if path.startswith("/api/content/") else f"https://www.gov.uk/api/content{path}"
+
+
+def _govuk_notice(url: str, config: dict[str, Any]) -> tuple[bytes, str]:
+    """Read a GOV.UK page through the official content API (JSON for programs).
+
+    A publication's text is usually in a child HTML publication: follow the first one. Returns
+    the notice's HTML with its "last updated" date in a leading comment (see GOVUK_META).
+    """
+    item = _govuk_item(_govuk_api_url(url), config)
+    children = [c for c in (item.get("links") or {}).get("children") or []
+                if c.get("document_type") == "html_publication" and c.get("api_url")]
+    if children:
+        item = _govuk_item(children[0]["api_url"], config)
+    body = (item.get("details") or {}).get("body")
+    if not isinstance(body, str) or not body.strip():
+        raise SyncError("The GOV.UK page has no text to read. Check the link.")
+    if item.get("withdrawn_notice"):
+        raise SyncError("HM Treasury has withdrawn this GOV.UK notice; nothing was changed. "
+                        "Open GOV.UK and use the link of the current notice.")
+    updated = str(item.get("public_updated_at") or "")
+    title = re.sub(r"\s+", " ", str(item.get("title") or "")).replace("-->", "")[:200]
+    return f"<!-- govuk-notice updated={updated} title={title} -->\n{body}".encode("utf-8"), "text/html"
+
+
+def _govuk_item(api_url: str, config: dict[str, Any]) -> dict[str, Any]:
+    body, _ = _http_get(api_url, config, accept="application/json")
+    try:
+        item = json.loads(body)
+    except ValueError:
+        raise SyncError("GOV.UK did not answer with its content data (JSON). Check the link.") from None
+    if not isinstance(item, dict) or "details" not in item:
+        raise SyncError("The link is not a GOV.UK page. Check the link.")
+    return item
+
+
+def notice_age_warning(body: bytes, now: datetime | None = None) -> tuple[str | None, str | None]:
+    """(published date, warning) for a GOV.UK notice; a warning when it looks out of date."""
+    match = GOVUK_META.search(body[:600].decode("utf-8", "ignore"))
+    if not match or not match.group("updated"):
+        return None, None
+    try:
+        updated = datetime.fromisoformat(match.group("updated").replace("Z", "+00:00"))
+    except ValueError:
+        return match.group("updated"), None
+    now = now or datetime.now(updated.tzinfo)
+    age = (now - updated).days
+    warning = None
+    if age > STALE_AFTER_DAYS:
+        warning = (f"The HM Treasury notice was last updated {age} days ago ({updated.date().isoformat()}). "
+                   "FATF updates its lists about every four months: check GOV.UK for a newer notice.")
+    return updated.date().isoformat(), warning
 
 
 def _is_challenge(body: bytes) -> bool:
@@ -349,6 +461,39 @@ def _between(content: str, start_text: str, end_text: str, optional: bool = Fals
             raise SyncError(f"The end text \"{end_text}\" is not on the page any more; nothing was changed.")
         content = content[:at]
     return content
+
+
+HEADING = re.compile(r"(?is)<h([1-6])\b[^>]*>(.*?)</h\1\s*>")
+LIST_BLOCK = re.compile(r"(?is)<(ul|ol)\b[^>]*>.*?</\1\s*>")
+
+
+def _plain(markup: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"(?s)<[^>]+>", " ", markup))).strip().lower()
+
+
+def list_after_heading(markup: str, heading: str, optional: bool = False) -> str:
+    """Only the first bulleted / numbered list under a heading (up to the next heading).
+
+    Pages that mention the same lists in their prose (e.g. "subject to a call to action") are
+    read safely this way. A heading that is no longer on the page stops the update.
+    """
+    wanted = re.sub(r"\s+", " ", heading).strip().lower()
+    headings = list(HEADING.finditer(markup))
+    match = (next((h for h in headings if _plain(h.group(2)) == wanted), None)
+             or next((h for h in headings if wanted in _plain(h.group(2))), None))
+    if match is None:
+        if optional:
+            return markup
+        raise SyncError(f"The heading \"{heading}\" is not on the page any more; nothing was changed. "
+                        "Check the page and the list heading.")
+    following = next((h for h in headings if h.start() > match.end()), None)
+    section = markup[match.end(): following.start() if following else len(markup)]
+    block = LIST_BLOCK.search(section)
+    if block is None:
+        if optional:
+            return markup
+        raise SyncError(f"There is no list under the heading \"{heading}\"; nothing was changed.")
+    return block.group(0)
 
 
 CODE_KEYS = ("iso_alpha2", "iso2", "alpha2", "alpha_2", "iso", "code", "country_code", "iso_code",
@@ -405,6 +550,9 @@ def read_countries(body: bytes, content_type: str, source: dict[str, Any]) -> di
     if kind == "text":
         if is_html:
             kind = "html"
+            if source.get("list_heading"):
+                content = list_after_heading(content, source["list_heading"],
+                                             optional=bool(source.get("_markers_optional")))
             content = html_to_text(content)
         content = _between(content, source.get("start_text") or "", source.get("end_text") or "",
                            optional=bool(source.get("_markers_optional")))
@@ -484,6 +632,7 @@ class RiskCountrySync:
         body, content_type = self._fetch(source["url"], config)
         result = read_countries(body, content_type, source)
         result["bytes"] = len(body)
+        result["published"], result["warning"] = notice_age_warning(body)
         result["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         result["countries"] = [{**c, "name": iso_countries.COUNTRIES[c["iso2"]]["name"]} for c in result["countries"]]
         return result
@@ -554,6 +703,11 @@ class RiskCountrySync:
                 else:
                     body, content_type = self._fetch(source["url"], config)
                     read_source = source
+                    published, warning = notice_age_warning(body)
+                    if published:
+                        entry["published"] = published
+                    if warning:
+                        entry["warning"] = warning
                 self.progress["step"] = "Reading"
                 read = read_countries(body, content_type, read_source)
                 entry.update(bytes=len(body), format=read["format"], found=len(read["countries"]),

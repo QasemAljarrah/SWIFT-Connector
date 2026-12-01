@@ -5,7 +5,7 @@
 // =============================================================================
 (() => {
   const FIELDS = ['name', 'url', 'category', 'risk_level', 'fatf_status', 'action_required', 'sanctions_regime',
-    'start_text', 'end_text'];
+    'list_heading', 'start_text', 'end_text', 'replaced_url'];
   const CHECKS = ['enabled', 'remove_missing', 'overwrite_manual'];
   let meta = { categories: [], levels: [], default_source: {} };
   let config = null;
@@ -28,6 +28,12 @@
       if (input && input.tagName !== 'SELECT') input.value = source[key] ?? '';
     });
     CHECKS.forEach(key => { node.querySelector(`[data-f="${key}"]`).checked = !!source[key]; });
+    const replaced = node.querySelector('[data-replaced]');
+    if (source.replaced_url) {
+      replaced.hidden = false;
+      replaced.textContent = 'This source now reads the HM Treasury notice on GOV.UK, which republishes the FATF lists '
+        + 'after every FATF plenary. The previous link (fatf-gafi.org) blocks automated downloads. Save to keep this change.';
+    }
     // Label the checkboxes (the template has no ids).
     node.querySelectorAll('.form-check').forEach((check, index) => {
       const id = `rs-${Math.random().toString(36).slice(2, 9)}-${index}`;
@@ -162,8 +168,10 @@
         });
         const chips = result.countries.map(item => `<span class="rs-chip" title="${RS.esc(item.text)}"><b>${RS.esc(item.iso2)}</b> ${RS.esc(item.name)}</span>`).join('');
         box.classList.add(result.countries.length ? 'ok' : 'warn');
+        const published = result.published ? ` · published ${RS.esc(result.published)}` : '';
         box.innerHTML = `<div class="rs-test-head"><b>${result.countries.length} countries found</b>
-          <span class="muted">· ${RS.esc(result.format)} · ${RS.bytes(result.bytes)} · ${(result.elapsed_ms / 1000).toFixed(1)} s · nothing was changed</span></div>
+          <span class="muted">· ${RS.esc(result.format)}${published} · ${RS.bytes(result.bytes)} · ${(result.elapsed_ms / 1000).toFixed(1)} s · nothing was changed</span></div>
+          ${result.warning ? `<div class="alert alert-warning mt-2 mb-2">${RS.esc(result.warning)}</div>` : ''}
           <div class="rs-chips">${chips || '<span class="muted">No country names were found. Check the link, or the start and end text.</span>'}</div>
           ${(result.unknown || []).length ? `<div class="muted mt-1">Not recognised: ${RS.esc(result.unknown.join(', '))}</div>` : ''}`;
       } catch (error) {

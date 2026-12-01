@@ -308,7 +308,7 @@
         </div>
       </div>
     </div>
-    <p class="form-text mb-0 mt-3">The FATF website blocks automated downloads with a browser check. If a FATF source fails with that message, save the FATF list to a file or an internal page and use that link instead.</p>
+    <p class="form-text mb-0 mt-3">The FATF website blocks automated downloads, so the FATF sources read the HM Treasury notice on GOV.UK, which republishes both FATF lists after every plenary. If the server has no internet access, set the proxy above.</p>
     <footer class="cc-section-foot">
       <span class="cc-msg" id="rs-net-msg" role="status"></span>
       <button type="button" class="btn btn-primary" data-rs-save>Save settings</button>
@@ -356,9 +356,16 @@
           <input class="form-control" data-f="sanctions_regime" type="text" maxlength="255" placeholder="empty = keep the current value">
         </div>
       </div>
+      <p class="alert alert-info rs-replaced mt-3 mb-0" data-replaced hidden></p>
+      <input type="hidden" data-f="replaced_url">
       <details class="rs-more">
         <summary>More options</summary>
         <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">List heading</label>
+            <input class="form-control" data-f="list_heading" type="text" maxlength="300" placeholder="read only the list under this heading, e.g. Jurisdictions under Increased Monitoring">
+            <div class="form-text">Safest for pages that mention several lists: only the bulleted list directly under this heading is read. If the heading disappears, nothing is changed.</div>
+          </div>
           <div class="col-md-6">
             <label class="form-label">Start text</label>
             <input class="form-control" data-f="start_text" type="text" maxlength="300" placeholder="read the page after this text">
@@ -598,8 +605,8 @@
 <script src="/static/js/countries.js?v=2"></script>
 <script src="/static/js/high-risk.js?v=20261128-one"></script>
 
-<script src="/static/js/risk-sync-common.js?v=2"></script>
-<script src="/static/js/risk-sync.js?v=3"></script>
+<script src="/static/js/risk-sync-common.js?v=3"></script>
+<script src="/static/js/risk-sync.js?v=4"></script>
 <script src="/static/js/risk-sync-log.js?v=2"></script>
 <script src="/static/js/workspace.js?v=18"></script>
 </body>

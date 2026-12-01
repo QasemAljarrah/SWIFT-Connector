@@ -82,6 +82,7 @@ const RS = (() => {
         <td>${source.elapsed_ms != null ? `${(source.elapsed_ms / 1000).toFixed(1)} s` : '–'}</td>
       </tr>
       ${source.error ? `<tr class="rs-error-row"><td colspan="5">${esc(source.error)}</td></tr>` : ''}
+      ${source.warning ? `<tr class="rs-warning-row"><td colspan="5"><span class="ds-status ds-status--warning">Check</span> ${esc(source.warning)}</td></tr>` : ''}
       ${(source.unknown || []).length ? `<tr><td colspan="5" class="muted">Not recognised: ${esc(source.unknown.join(', '))}</td></tr>` : ''}`).join('');
     const changes = (run.changes || []).filter(change => change.action);
     const counts = ['added', 'updated', 'reactivated', 'removed', 'skipped', 'unchanged']
