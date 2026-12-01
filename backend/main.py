@@ -1523,8 +1523,9 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         except case_filters.FilterError as exc:
             raise HTTPException(422, str(exc)) from exc
         try:
+            extra = {"filters": filters} if filters else {}     # stores without filter support still work
             return app.state.database.search_results(query=q, status=status, limit=limit, offset=offset,
-                                                     duplicates_only=duplicates, filters=filters)
+                                                     duplicates_only=duplicates, **extra)
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
 
