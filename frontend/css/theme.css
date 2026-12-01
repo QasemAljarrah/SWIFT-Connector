@@ -525,3 +525,11 @@ body.sidebar-collapsed .dashboard-shell, html.sidebar-collapsed .dashboard-shell
 html:not([data-style]) .brand-logo, [data-style="modern"] .brand-logo, .brand-logo-auth {
   --logo-ink: #f4f6fa; --logo-accent-1: #2f7cf6; --logo-accent-2: #5ea8ff;
 }
+
+/* ── Data tables: alternate rows (light, grey, light…) ──
+   Every table that lists data. Rows that are hovered, selected or open keep their own colour,
+   and rows that open under another row (details) are not counted, so the pattern never breaks. */
+:where(.table, .cx-table, .cx-alert-table, .rp-table) > tbody
+  > tr:not(.is-open, .selected, .active, :hover):nth-child(even of :not([class*="-detail"])) > :is(td, th) {
+  background-color: var(--ds-row-alt);
+}

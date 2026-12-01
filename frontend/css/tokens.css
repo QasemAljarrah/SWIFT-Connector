@@ -66,6 +66,7 @@
   --ds-surface: #f9fafb;
   --ds-surface-sunken: #f2f4f7;
   --ds-surface-hover: #eef2f7;
+  --ds-row-alt: #eceff4;         /* every second row of a data table */
   --ds-surface-raised: #fbfcfd;
   --ds-border: #dce2ea;
   --ds-border-strong: #c4ccd8;
@@ -121,6 +122,7 @@
   --ds-surface: #161e29;
   --ds-surface-sunken: #1b2532;
   --ds-surface-hover: #1d2836;
+  --ds-row-alt: #1c2633;
   --ds-surface-raised: #1a2330;
   --ds-border: #2a3545;
   --ds-border-strong: #364356;
