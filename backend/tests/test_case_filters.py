@@ -77,8 +77,24 @@ def test_each_user_keeps_their_own_table_columns_and_page_size(tmp_path):
     prefs = UserPreferences(tmp_path / "prefs.json")
     first = prefs.get("ana", "case-table")
     assert first == {"columns": cf.DEFAULT_TABLE_COLUMNS, "page_size": 10}
-    saved = prefs.set("ana", "case-table", {"columns": ["case_state", "bogus", "score", "score"], "page_size": 20})
-    assert saved == {"columns": ["case_state", "score"], "page_size": 20}
+    saved = prefs.set("ana", "case-table", {"columns": ["case_status", "bogus", "score", "score"], "page_size": 20})
+    assert saved == {"columns": ["case_status", "score"], "page_size": 20}
     assert prefs.set("ana", "case-table", {"columns": [], "page_size": 999}) == \
         {"columns": cf.DEFAULT_TABLE_COLUMNS, "page_size": 10}           # never an empty table or odd page size
     assert prefs.get("bob", "case-table")["columns"] == cf.DEFAULT_TABLE_COLUMNS
+
+
+def test_one_case_status_per_case():
+    assert cf.case_status("HIT", "BANKBI_RELEASED", False) == "RELEASED"      # a decision wins
+    assert cf.case_status("CLEAR", "MANUAL_BLOCKED", True) == "BLOCKED"
+    assert cf.case_status("HIT", None, True) == "ON_HOLD"                     # waiting for a decision
+    assert cf.case_status("CLEAR", None, True) == "ON_HOLD"                   # e.g. held as a possible duplicate
+    assert cf.case_status("HIT", None, False) == "POSSIBLE_MATCH"
+    assert cf.case_status("ERROR", None, False) == "FAILED"
+    assert cf.case_status("CLEAR", None, False) == "CLEAR"
+
+
+def test_saved_tables_with_the_two_old_status_columns_get_the_new_one(tmp_path):
+    prefs = UserPreferences(tmp_path / "prefs.json")
+    saved = prefs.set("ana", "case-table", {"columns": ["status", "case_state", "score"], "page_size": 20})
+    assert saved["columns"] == ["case_status", "score"]

@@ -539,3 +539,18 @@
 .cx-table .cx-ref { overflow-wrap: anywhere; }
 .cx-table .cx-score-bar { inline-size: 40px; }
 .cx-table .cx-cell-pills { flex-wrap: wrap; white-space: normal; max-inline-size: 170px; }
+
+/* ── One case status: icons that tell the statuses apart besides colour ── */
+.ds-status.cx-st-match::before { --st-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E"); }
+.ds-status.cx-st-hold::before { --st-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M9 5v14M15 5v14'/%3E%3C/svg%3E"); }
+.ds-status.cx-st-released::before { --st-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E"); }
+.cx-board-col.tone-blocked { --tone: var(--ds-danger); }
+.cx-board { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+/* The held-case decision inside an opened case */
+.cx-held { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); margin: 0 0 var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid color-mix(in srgb, var(--ds-warning) 40%, transparent);
+  border-radius: var(--ds-radius-md); background: var(--ds-warning-soft); color: var(--ds-text); font-size: var(--ds-fs-sm); }
+.cx-held-actions { display: inline-flex; gap: var(--ds-space-2); margin-inline-start: auto; }
+/* Only the main view now: no side column */
+.cx-v2 .cx-layout { grid-template-columns: minmax(0, 1fr) !important; }
+.cx-v2 #db-list, .cx-v2 .cx-table-head { display: none !important; }

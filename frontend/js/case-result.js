@@ -93,28 +93,7 @@ function duplicateFlag(dup) {
   return flag;
 }
 
-/** Badge for a message held by Local Country Detection. */
-function countryFlag(check) {
-  if (!check || !check.hits || !check.hits.length) return null;
-  const flag = h('span', `cx-dup-flag tone-${check.action === 'HOLD' ? 'high' : 'medium'}`);
-  flag.append(icon('flag'), h('span', '', `High-risk country: ${check.hits.map(hit => hit.iso2).join(', ')}`));
-  flag.title = check.headline || '';
-  return flag;
-}
 
-/** Plain list of the risk countries found locally, for the review panel. */
-function countryPanel(check) {
-  if (!check || !check.hits || !check.hits.length) return null;
-  const SOURCES = { BIC: 'bank BIC', STRUCTURED: 'country code', IBAN: 'IBAN', CURRENCY: 'currency', NAME: 'country name', CITY: 'city', FUZZY: 'disguised name' };
-  const box = h('div', `alert ${check.action === 'HOLD' ? 'alert-danger' : 'alert-warning'} py-2 small`);
-  box.append(h('strong', '', 'Local Country Detection'));
-  const list = h('ul', 'mb-0 mt-1 ps-3');
-  for (const hit of check.hits) {
-    list.append(h('li', '', `${hit.country} (${hit.iso2}) · ${hit.risk_category || 'risk list'} · ${hit.confidence}% · found by ${(hit.sources || []).map(code => SOURCES[code] || code).join(', ')}`));
-  }
-  box.append(list);
-  return box;
-}
 
 /** Full duplicate-check card: runs a live check of a stored message against the others. */
 function duplicatePanel(messageId, stored = null) {
@@ -344,10 +323,6 @@ async function renderCounterpartyBic(container, rawMessage, messageDetails = nul
   }
 }
 
-function sortedStoredDetections(results) {
-  return (results || []).flatMap(result => (result.detections || []).map(item => ({ item, status: result.screening_status })))
-    .sort((a, b) => Number(b.item.match_score ?? -1) - Number(a.item.match_score ?? -1));
-}
 
 // One screening result = one detection (the screened value); its alerts are listed one by one.
 function detectionOptions(result, detections) {
@@ -576,185 +551,6 @@ function shortDate(value) {
     : date.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-const BANKBI_STATE = {
-  WAITING_SEND: ['on-hold', 'Waiting to be sent to BankBI'],
-  UNDER_REVIEW: ['on-hold', 'Under review in BankBI'],
-  NOT_FOUND: ['on-hold', 'Not found in BankBI yet'],
-  CHECK_FAILED: ['error', 'BankBI check failed'],
-};
-
-/** One line saying where a held message stands in BankBI (the decision is taken there). */
-function bankbiLine(record, bankbi) {
-  const line = h('div', 'cr-result-meta mt-2');
-  if (record.decision_source === 'MANUAL') {
-    line.append(chip('Not sent to BankBI (no possible match) · manual decision'));
-    return line;
-  }
-  const [tone, label] = BANKBI_STATE[record.bankbi_state] || ['unknown', 'Checking BankBI…'];
-  const pill = h('span', `cr-status cr-status-${tone}`, label);
-  if (record.bankbi_error) pill.title = record.bankbi_error;
-  line.append(pill);
-  if (record.bankbi_cus_num) line.append(chip(`CUS_NUM ${record.bankbi_cus_num}`));
-  if (record.bankbi_final_status != null) line.append(chip(`FINAL_STATUS ${record.bankbi_final_status}`));
-  if (record.bankbi_checked_at) line.append(chip(`Checked ${formatDate(new Date(record.bankbi_checked_at * 1000).toISOString())}`));
-  if (bankbi) line.append(h('small', 'muted', `Block = ${bankbi.block_status} · Release = ${bankbi.release_status}`));
-  return line;
-}
-
-/** Audit list: held messages that were released or blocked, who decided and why. */
-function renderDecided(decided) {
-  const list = $('sftp-decided-list');
-  if (!list) return;
-  list.replaceChildren();
-  if (!decided.length) {
-    list.append(emptyState('No held message has been decided yet.'));
-    return;
-  }
-  for (const record of decided) {
-    const card = h('article', 'cr-result');
-    const main = h('div', 'cr-result-main');
-    const top = h('div', 'cr-result-top');
-    const released = record.review_action === 'RELEASE';
-    top.append(h('span', `cr-status cr-status-${released ? 'clear' : 'hit'}`, released ? 'Released' : 'Blocked'),
-      h('span', 'cr-type', record.message_type || 'SWIFT'), h('strong', '', record.filename || 'Message'));
-    const by = record.decided_by === 'BankBI'
-      ? `Decided in BankBI · FINAL_STATUS ${record.bankbi_final_status ?? '?'}`
-      : `Decided manually by ${record.decided_by || 'a user'}`;
-    main.append(top, h('div', 'cr-result-value', `${by} · routed to ${record.dest_path || '?'}`));
-    const meta = h('div', 'cr-result-meta');
-    if (record.reviewed_at) meta.append(chip(formatDate(new Date(record.reviewed_at * 1000).toISOString())));
-    if (record.bankbi_cus_num) meta.append(chip(`CUS_NUM ${record.bankbi_cus_num}`));
-    if (record.message_id != null) meta.append(chip(`Database message #${record.message_id}`));
-    main.append(meta);
-    card.append(main);
-    list.append(card);
-  }
-}
-
-async function checkBankbiNow(button) {
-  button.disabled = true;
-  try {
-    const result = await api('/api/sftp/review-queue/check', {
-      method: 'POST', headers: { ...(await csrfHeader()), 'Content-Type': 'application/json' }, body: '{}',
-    }, 'sftp');
-    const text = result.skipped || `Checked ${result.checked}: ${result.released} released, ${result.blocked} blocked, ${result.waiting} still waiting.`;
-    showMessage(result.errors?.length ? `${text} ${result.errors[0]}` : text, !result.errors?.length);
-    await loadSftpReviewQueue();
-  } catch (error) { showMessage(error.message); }
-  button.disabled = false;
-}
-
-async function loadSftpReviewQueue() {
-  const list = $('sftp-review-list');
-  try {
-    const data = await api('/api/sftp/review-queue', {}, 'sftp');
-    const records = data.records || [];
-    $('sftp-review-count').textContent = `${records.length} on hold`;
-    renderDecided(data.decided || []);
-    list.replaceChildren();
-    if (!records.length) {
-      list.append(emptyState('No message is on hold.', 'clear'));
-      return;
-    }
-    for (const record of records) {
-      const card = h('article', 'cr-result');
-      const main = h('div', 'cr-result-main');
-      const top = h('div', 'cr-result-top');
-      top.append(statusBadge('ON HOLD'));
-      const holdFlag = duplicateFlag(record.duplicate_check);
-      if (holdFlag) top.append(holdFlag);
-      const riskFlag = countryFlag(record.country_check);
-      if (riskFlag) top.append(riskFlag);
-      top.append(h('span', 'cr-type', record.message_type || 'SWIFT'), h('strong', '', record.filename || 'Message'));
-      main.append(top, h('div', 'cr-result-value', record.summary || 'Potential sanctions match held for review.'));
-      if (record.message_id != null) main.append(chip(`Database message #${record.message_id}`));
-      main.append(bankbiLine(record, data.bankbi));
-      const report = h('details', 'mt-2');
-      report.append(h('summary', 'small fw-semibold', 'Review matches, duplicate check and counterparty bank'));
-      const review = h('div', 'mt-3');
-      const technical = tech(h('details', 'mt-3'));
-      technical.append(h('summary', 'small fw-semibold', 'Original message and technical details'));
-      const raw = h('pre', 'response-output mt-2');
-      raw.textContent = record.message_id == null ? 'This held message has no database message ID.' : 'Technical details will load with the review summary.';
-      technical.append(raw);
-      let databaseRecordLoaded = false;
-      let reviewActionButtons = [];
-      report.addEventListener('toggle', async () => {
-        if (!report.open || databaseRecordLoaded || record.message_id == null) return;
-        raw.textContent = 'Loading the saved message and screening results…';
-        try {
-          const stored = await api(`/api/mt-messages/${encodeURIComponent(record.message_id)}`, {}, 'database');
-          const screeningResults = stored.screening_results || [];
-          review.replaceChildren();
-          const detections = sortedStoredDetections(screeningResults);
-          const hitCount = detections.length;
-          review.append(h('div', `alert ${hitCount ? 'alert-warning' : 'alert-success'} py-2 small`, hitCount
-            ? `${hitCount} potential match${hitCount === 1 ? '' : 'es'} found. The decision is taken in BankBI; the details are shown here for viewing and audit.`
-            : 'No screening detections were recorded for this message.'));
-          const countryBox = countryPanel(record.country_check);
-          if (countryBox) review.append(countryBox);
-          review.append(duplicatePanel(record.message_id, record.duplicate_check));
-          if (stored.message?.raw_message) await renderCounterpartyBic(review, stored.message.raw_message, stored.message);
-          review.append(h('h3', 'cr-subhead', 'Detections · alerts listed one by one'));
-          const detectionList = h('div', 'cr-detections');
-          renderStoredDetections(detectionList, screeningResults);
-          review.append(detectionList);
-          raw.textContent = JSON.stringify({
-            message: stored.message,
-            parsed_fields: stored.fields,
-            screening_results: screeningResults,
-            history: stored.history,
-          }, null, 2);
-          report.querySelector('summary').textContent = `Review details · ${hitCount} detection(s)`;
-          databaseRecordLoaded = true;
-          reviewActionButtons.forEach(button => { button.disabled = false; button.removeAttribute('title'); });
-        } catch (error) {
-          review.replaceChildren(h('div', 'alert alert-danger py-2 small', `Could not load review details: ${error.message}`));
-          raw.textContent = `Could not retrieve the saved message from PostgreSQL: ${error.message}`;
-        }
-      });
-      report.append(review, technical);
-      main.append(report);
-      // Messages with a possible match are released or blocked from BankBI (FINAL_STATUS):
-      // no buttons here. Only messages held without a match keep the manual decision.
-      if (record.decision_source !== 'MANUAL') {
-        card.append(main);
-        list.append(card);
-        continue;
-      }
-      const actions = h('div', 'd-flex flex-wrap gap-2 mt-3');
-      actions.dataset.requires = 'cases.decide';
-      const release = h('button', 'btn btn-success btn-sm', 'Release to core');
-      const block = h('button', 'btn btn-danger btn-sm', 'Block message');
-      reviewActionButtons = [release, block];
-      for (const button of reviewActionButtons) {
-        button.disabled = true;
-        button.title = 'Open and load the review details before taking action.';
-      }
-      for (const [button, action] of [[release, 'release'], [block, 'block']]) {
-        button.type = 'button';
-        button.addEventListener('click', async () => {
-          button.disabled = true;
-          try {
-            const result = await api(`/api/sftp/review/${encodeURIComponent(record.id)}`, {
-              method: 'POST', headers: { ...(await csrfHeader()), 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action }),
-            }, 'sftp');
-            showMessage(`Message ${action === 'release' ? 'released' : 'blocked'} and routed to ${result.record.dest_path}.`, true);
-            await loadSftpReviewQueue();
-          } catch (error) { showMessage(error.message); button.disabled = false; }
-        });
-      }
-      actions.append(release, block);
-      main.append(actions);
-      card.append(main);
-      list.append(card);
-    }
-  } catch (error) {
-    list.replaceChildren(emptyState(`Could not load SFTP review queue: ${error.message}`));
-  }
-}
-
 async function searchDatabase(append = false, keepPage = false) {
   const paging = state.paging;
   if (paging) {                         // pages: a new search starts at page 1
@@ -955,7 +751,6 @@ if (caseLogoutBtn) {
   if (params.get('case')) { $('case-id').value = params.get('case'); $('case-clear').hidden = false; }
   if (params.get('filter') === 'duplicates') state.duplicates = true;
   await authenticate();
-  $('sftp-bankbi-check')?.addEventListener('click', event => checkBankbiNow(event.currentTarget));
-  await Promise.all([loadSftpReviewQueue(), runSearch()]);
+  await runSearch();
 })();
 

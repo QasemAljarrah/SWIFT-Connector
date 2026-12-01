@@ -30,16 +30,34 @@ FIELDS: dict[str, tuple[str, str, Any]] = {
 # Sortable table columns: id -> SQL expression (whitelisted; the browser only sends the id).
 SORT_COLUMNS: dict[str, str] = {
     "screened_at": "r.screened_at", "score": "r.maximum_score", "matches": "r.total_detections",
-    "reference": "m.message_reference", "status": "r.screening_status", "case_state": "m.message_status",
+    "reference": "m.message_reference", "status": "r.screening_status", "case_status": "r.screening_status",
     "type": "m.message_type", "direction": "m.direction", "sender": "m.sender_bic", "receiver": "m.receiver_bic",
     "name": "r.screening_details->'request_body'->>'name'", "result_id": "r.result_id",
     "case_reference": "r.screening_reference",
 }
 
 # Columns a user can show in the Case results table, and the ones shown at first.
-TABLE_COLUMNS = ("status", "case_state", "reference", "name", "type", "direction", "sender", "receiver",
+TABLE_COLUMNS = ("case_status", "reference", "name", "type", "direction", "sender", "receiver",
                  "matches", "score", "screened_at", "case_reference", "uetr", "result_id")
-DEFAULT_TABLE_COLUMNS = ["status", "case_state", "reference", "name", "sender", "receiver", "score", "screened_at"]
+DEFAULT_TABLE_COLUMNS = ["case_status", "reference", "name", "sender", "receiver", "score", "screened_at"]
+LEGACY_COLUMNS = {"status": "case_status", "case_state": "case_status"}   # two old columns, now one
+
+# One status per case, from the decision, the hold queue and the screening result.
+DECISION_EVENTS = ("BANKBI_RELEASED", "BANKBI_BLOCKED", "MANUAL_RELEASED", "MANUAL_BLOCKED")
+
+
+def case_status(screening_status: str | None, decision_event: str | None, on_hold: bool) -> str:
+    """RELEASED, BLOCKED, ON_HOLD, POSSIBLE_MATCH, FAILED or CLEAR (first that applies)."""
+    if decision_event:
+        return "RELEASED" if decision_event.endswith("RELEASED") else "BLOCKED"
+    if on_hold:
+        return "ON_HOLD"
+    status = (screening_status or "").upper()
+    if status == "HIT":
+        return "POSSIBLE_MATCH"
+    if status == "ERROR":
+        return "FAILED"
+    return "CLEAR"
 PAGE_SIZES = (10, 20)
 
 
@@ -55,8 +73,8 @@ def order_by(sort: str | None, direction: str | None) -> str:
 def clean_table_prefs(raw: Any) -> dict[str, Any]:
     """A user's table: visible columns (at least one, known ids, their order) and rows per page."""
     raw = raw if isinstance(raw, dict) else {}
-    columns = raw.get("columns")
-    chosen = [c for i, c in enumerate(columns) if c in TABLE_COLUMNS and c not in columns[:i]] if isinstance(columns, list) else []
+    columns = [LEGACY_COLUMNS.get(c, c) for c in raw.get("columns")] if isinstance(raw.get("columns"), list) else []
+    chosen = [c for i, c in enumerate(columns) if c in TABLE_COLUMNS and c not in columns[:i]]
     size = raw.get("page_size")
     return {"columns": chosen or list(DEFAULT_TABLE_COLUMNS),
             "page_size": size if size in PAGE_SIZES else PAGE_SIZES[0]}

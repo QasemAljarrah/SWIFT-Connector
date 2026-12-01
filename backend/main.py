@@ -1505,6 +1505,21 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             raise HTTPException(404, "Stored SWIFT message not found")
         return analyze_duplicate(stored["raw_message"], app.state.database, message_id=message_id)
 
+    def add_case_status(items: list[dict[str, Any]]) -> None:
+        """One case status per row; held messages also say whether a person may release / block them."""
+        held = {str(record["message_id"]): record for record in history_tracker.pending_reviews()
+                if record.get("message_id") is not None}
+        for item in items:
+            record = held.get(str(item.get("message_id")))
+            item["case_status"] = case_filters.case_status(item.get("screening_status"), item.get("decision_event"),
+                                                           record is not None)
+            if record is not None:
+                item["hold_record_id"] = record.get("id")
+                try:
+                    item["manual_decision"] = bool(app.state.bankbi_decisions.manual_allowed(record))
+                except Exception:
+                    item["manual_decision"] = False
+
     @app.get("/api/screening-results/filters")
     async def screening_result_filters():
         """The filter fields the Case results page can offer (users choose which ones they show)."""
@@ -1530,10 +1545,12 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             extra = {"filters": filters} if filters else {}     # stores without filter support still work
             if sort:
                 extra.update(sort=sort, direction=dir)
-            return app.state.database.search_results(query=q, status=status, limit=limit, offset=offset,
+            data = app.state.database.search_results(query=q, status=status, limit=limit, offset=offset,
                                                      duplicates_only=duplicates, **extra)
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
+        add_case_status(data.get("items") or [])
+        return data
 
     @app.get("/api/screening-results/{result_id}")
     async def get_screening_result(result_id: int):

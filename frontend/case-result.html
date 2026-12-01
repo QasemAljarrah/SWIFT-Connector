@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Case results - SWIFT Screening Connector</title>
-<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=5" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=15" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=4" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=5" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet"><link href="/static/css/alerts.css?v=3" rel="stylesheet"><link href="/static/css/case-result.css?v=16" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
@@ -163,25 +163,6 @@
   <div class="text-center mt-3"><button type="button" id="load-more" class="btn btn-outline-secondary btn-sm d-none">Show more results</button></div>
 </section>
   </div>
-  <aside class="cx-aside" aria-label="Messages on hold and decisions">
-<section id="sftp-review-section" class="info-card cx-panel">
-  <div class="cx-panel-head">
-    <div><h2 class="cx-panel-title">Messages on hold</h2><p class="cx-panel-sub">Held from SFTP and decided in BankBI: FINAL_STATUS 4 blocks the message, 2 releases it. Shown here for viewing and audit.</p></div>
-    <div class="d-flex gap-2 align-items-center">
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="sftp-bankbi-check">Check BankBI now</button>
-      <span class="cx-count" id="sftp-review-count">0 on hold</span>
-    </div>
-  </div>
-  <div id="sftp-review-list" class="cr-result-list"><div class="cr-empty">Loading messages on hold…</div></div>
-</section>
-
-<section id="sftp-decided-section" class="info-card cx-panel">
-  <div class="cx-panel-head">
-    <div><h2 class="cx-panel-title">Decision history</h2><p class="cx-panel-sub">Held messages that were released or blocked: who decided, the BankBI FINAL_STATUS and where the file went.</p></div>
-  </div>
-  <div id="sftp-decided-list" class="cr-result-list"><div class="cr-empty">Loading decisions…</div></div>
-</section>
-  </aside>
 </div>
 </main>
 
@@ -192,4 +173,4 @@
     <div class="cr-drawer-body" id="drawer-body"></div>
   </div>
 </aside>
-<script src="/static/js/results.js?v=20261201"></script><script src="/static/js/case-result.js?v=20261201-v7"></script><script src="/static/js/case-filters.js?v=1"></script><script src="/static/js/case-layouts.js?v=2"></script><script src="/static/js/workspace.js?v=20"></script></body></html>
+<script src="/static/js/results.js?v=20261201"></script><script src="/static/js/case-result.js?v=20261201-v8"></script><script src="/static/js/case-filters.js?v=1"></script><script src="/static/js/case-layouts.js?v=4"></script><script src="/static/js/workspace.js?v=20"></script></body></html>

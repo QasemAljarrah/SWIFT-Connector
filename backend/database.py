@@ -892,7 +892,10 @@ class DatabaseStore:
                     f"r.screening_details->'request_body'->>'name' AS screened_value,"
                     f"r.screening_details->'request_body'->>'minimumNameScore' AS minimum_score,"
                     f"r.screening_details->>'http_status' AS http_status,"
-                    f"r.screening_details->'duplicate_check' AS duplicate_check "
+                    f"r.screening_details->'duplicate_check' AS duplicate_check, "
+                    f"(SELECT h.event_type FROM {self._qualified('swift_message_history')} h WHERE h.message_id = m.message_id "
+                    f"AND h.event_type IN ('BANKBI_RELEASED','BANKBI_BLOCKED','MANUAL_RELEASED','MANUAL_BLOCKED') "
+                    f"ORDER BY h.event_at DESC, h.history_id DESC LIMIT 1) AS decision_event "
                     f"FROM {r} r JOIN {m} m ON m.message_id=r.message_id WHERE {status_where} "
                     f"ORDER BY {order_by(sort, direction)} LIMIT :limit OFFSET :offset"), params).mappings().all()
         except SQLAlchemyError as exc:
