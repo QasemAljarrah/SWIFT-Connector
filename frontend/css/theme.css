@@ -479,17 +479,45 @@ body.sidebar-collapsed .dashboard-shell, html.sidebar-collapsed .dashboard-shell
 .sidebar-show-btn:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
 
 /* ── Company logo (PIO TECH Solutions · SWIFT Connector) ──
-   Two versions: navy/blue for light backgrounds, light/bright blue for dark ones.
-   workspace.js picks one from the sidebar's real colour (any design style, light or dark mode). */
+   Two layers cut from the logo and coloured here, so it follows every design style,
+   light and dark: the lettering takes the sidebar's text colour, the globe, arrows and
+   TECH badge a gradient of the style's accent. A soft shine passes over it on hover. */
 .navbar .navbar-brand.sidebar-logo {
   flex: 1 1 auto; min-width: 0; display: flex; align-items: center;
   padding: 2px 0; margin-inline-end: var(--ds-space-2); border-radius: var(--ds-radius-sm); background: none;
 }
-.sidebar-logo img { display: block; max-width: 100%; height: auto; }
-.sidebar-logo .brand-logo-full { inline-size: 100%; max-inline-size: 196px; }
-.sidebar-logo .brand-logo-mark, .sidebar-logo .brand-logo-dark { display: none; }
-.sidebar-logo.on-dark .brand-logo-light { display: none; }
-.sidebar-logo.on-dark .brand-logo-dark { display: block; }
-.sidebar-logo:hover { opacity: .9; }
+.brand-logo {
+  --logo-ink: var(--ds-nav-text-strong, #eef2f8);
+  --logo-accent-1: var(--ds-nav-accent, #8fb4ff);
+  --logo-accent-2: color-mix(in srgb, var(--ds-nav-accent, #8fb4ff) 55%, #22d3ee);
+  position: relative; display: block; inline-size: 100%; max-inline-size: 200px; aspect-ratio: 640 / 173; overflow: hidden;
+}
+.brand-logo-ink, .brand-logo-accent {
+  position: absolute; inset: 0;
+  -webkit-mask: var(--logo-mask) center / contain no-repeat; mask: var(--logo-mask) center / contain no-repeat;
+}
+.brand-logo-ink { --logo-mask: url(../img/logo-ink.png); background: var(--logo-ink); }
+.brand-logo-accent {
+  --logo-mask: url(../img/logo-accent.png);
+  background: linear-gradient(120deg, var(--logo-accent-1) 0%, var(--logo-accent-2) 55%, var(--logo-accent-1) 100%);
+  background-size: 200% 100%; background-position: 0% 50%;
+  transition: background-position .9s ease;
+}
+.brand-logo::after {            /* shine */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%);
+  -webkit-mask: url(../img/logo-accent.png) center / contain no-repeat; mask: url(../img/logo-accent.png) center / contain no-repeat;
+  transform: translateX(-100%); opacity: 0;
+}
+.sidebar-logo:hover .brand-logo-accent, .sidebar-logo:focus-visible .brand-logo-accent { background-position: 100% 50%; }
+.sidebar-logo:hover .brand-logo::after, .sidebar-logo:focus-visible .brand-logo::after {
+  opacity: 1; transform: translateX(100%); transition: transform .9s ease, opacity .2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-logo-accent, .brand-logo::after { transition: none !important; }
+  .brand-logo::after { display: none; }
+}
 .sidebar-logo:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 3px; }
-.auth-logo-img { display: block; inline-size: 260px; max-inline-size: 100%; height: auto; }
+/* Sign-in page: on its navy panel */
+.brand-logo-auth { --logo-ink: #eef2f8; --logo-accent-1: #8fb4ff; --logo-accent-2: #67d4f0; inline-size: 260px; max-inline-size: 100%; }
+@media (forced-colors: active) { .brand-logo-ink, .brand-logo-accent { background: CanvasText; } }

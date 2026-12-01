@@ -652,23 +652,4 @@
     onReady();
   }
 
-  // Company logo: the light-ink version on a dark sidebar, the navy version on a light one.
-  // Decided from the sidebar's real background, so it follows every design style and theme.
-  function fitLogo() {
-    const logo = document.querySelector('.sidebar-logo');
-    if (!logo) return;
-    let node = logo.parentElement, rgb = null;
-    while (node && !rgb) {
-      const m = getComputedStyle(node).backgroundColor.match(/[\d.]+/g);
-      if (m && (m[3] === undefined || Number(m[3]) > 0.5)) rgb = m.slice(0, 3).map(Number);
-      node = node.parentElement;
-    }
-    const lum = rgb ? (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 : 0;
-    logo.classList.toggle('on-dark', lum < 0.5);
-  }
-  fitLogo();
-  const logoWatch = new MutationObserver(() => requestAnimationFrame(fitLogo));
-  for (const node of [document.documentElement, document.body]) {
-    logoWatch.observe(node, { attributes: true, attributeFilter: ['data-theme', 'data-style', 'class'] });
-  }
 })();
