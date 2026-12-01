@@ -1520,6 +1520,35 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                 except Exception:
                     item["manual_decision"] = False
 
+    @app.get("/api/cases")
+    async def search_cases(request: Request,
+                           q: str = Query(default="", max_length=256),
+                           status: str = Query(default="", pattern=r"^(|HIT|CLEAR|ERROR|hit|clear|error)$"),
+                           limit: int = Query(default=10, ge=1, le=100),
+                           offset: int = Query(default=0, ge=0),
+                           duplicates: bool = Query(default=False),
+                           sort: str = Query(default="", max_length=30),
+                           dir: str = Query(default="desc", pattern=r"^(asc|desc)$"),
+                           waiting: bool = Query(default=False)):
+        """One row per case (payment message); the same filters as the result search."""
+        if sort and sort not in case_filters.CASE_SORT_COLUMNS:
+            raise HTTPException(422, "This column cannot be sorted.")
+        try:
+            filters = case_filters.clean_filters(
+                {key: value for key, value in request.query_params.items() if key in case_filters.FIELDS})
+            ids = None
+            if waiting:
+                ids = [int(record["message_id"]) for record in history_tracker.pending_reviews()
+                       if str(record.get("message_id") or "").isdigit()]
+            data = await asyncio.to_thread(app.state.database.search_cases, q, status, limit, offset, duplicates,
+                                           filters, sort or None, dir, ids)
+        except case_filters.FilterError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except DatabaseUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        add_case_status(data.get("items") or [])
+        return data
+
     @app.get("/api/screening-results/filters")
     async def screening_result_filters():
         """The filter fields the Case results page can offer (users choose which ones they show)."""

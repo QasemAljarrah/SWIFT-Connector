@@ -874,6 +874,7 @@ class DatabaseStore:
                 where.append("FALSE")
         if filters:                       # already cleaned by case_filters.clean_filters
             from .case_filters import FilterError, OPTIONAL_COLUMNS, sql_conditions
+            filters = self._format_fallback(filters, where)
             for key in filters:
                 column = OPTIONAL_COLUMNS.get(key)
                 if column and not self._has("swift_messages", column):
@@ -912,6 +913,83 @@ class DatabaseStore:
                     f"ORDER BY {order_by(sort, direction)} LIMIT :limit OFFSET :offset"), params).mappings().all()
         except SQLAlchemyError as exc:
             raise DatabaseUnavailable(f"Could not search stored screening results ({type(exc).__name__}).") from exc
+        return {"items": [{key: _json_safe(value) for key, value in row.items()} for row in rows],
+                "total": int(total), "totals": totals, "duplicate_total": int(duplicate_total),
+                "limit": limit, "offset": offset}
+
+    def _format_fallback(self, filters: dict[str, Any], where: list[str]) -> dict[str, Any]:
+        """Format MT / MX without the message_family column: MX types have a dot (pacs.008), MT types do not."""
+        if "message_family" not in filters or self._has("swift_messages", "message_family"):
+            return filters
+        rest = {key: value for key, value in filters.items() if key != "message_family"}
+        where.append("m.message_type LIKE '%.%'" if filters["message_family"] == "MX" else "m.message_type NOT LIKE '%.%'")
+        return rest
+
+    def search_cases(self, query: str = "", status: str = "", limit: int = 25, offset: int = 0,
+                     duplicates_only: bool = False, filters: dict[str, Any] | None = None,
+                     sort: str | None = None, direction: str | None = None,
+                     message_ids: list[int] | None = None) -> dict[str, Any]:
+        """One row per case (payment message): the filters choose which cases have a matching
+        screening result; each row then sums up all of that message's results."""
+        from .case_filters import FilterError, OPTIONAL_COLUMNS, case_order_by, sql_conditions
+        engine = self._ready()
+        m = self._qualified("swift_messages")
+        r = self._qualified("screening_results")
+        hist = self._qualified("swift_message_history")
+        query = (query or "").strip()
+        status = (status or "").strip().upper()
+        where = ["(:q = '' OR m.message_reference ILIKE :like OR m.uetr ILIKE :like OR r.screening_reference ILIKE :like "
+                 "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR CAST(r.screening_details AS TEXT) ILIKE :like)"]
+        params: dict[str, Any] = {"q": query, "like": f"%{query}%", "limit": limit, "offset": offset}
+        if message_ids is not None:
+            if message_ids:
+                where.append("r.message_id = ANY(:message_ids)")
+                params["message_ids"] = [int(i) for i in message_ids]
+            else:
+                where.append("FALSE")
+        if filters:
+            filters = self._format_fallback(filters, where)
+            for key in filters:
+                column = OPTIONAL_COLUMNS.get(key)
+                if column and not self._has("swift_messages", column):
+                    raise FilterError(f"This database has no {column} column yet, so this filter cannot be used. "
+                                      "Run the database update (sql/migrations) first.")
+            conditions, filter_params = sql_conditions(filters, self._qualified("screening_detections"))
+            where.extend(conditions)
+            params.update(filter_params)
+        optional = [c for c in ("message_family", "currency", "amount", "value_date") if self._has("swift_messages", c)]
+        extra_columns = "".join(f", m.{c}" for c in optional)
+        cases = (f"WITH hits AS (SELECT DISTINCT r.message_id FROM {r} r JOIN {m} m ON m.message_id = r.message_id "
+                 f"WHERE {' AND '.join(where)}), "
+                 f"cases AS (SELECT m.message_id, agg.* FROM {m} m JOIN hits ON hits.message_id = m.message_id "
+                 f"JOIN LATERAL (SELECT count(*) AS values_screened, COALESCE(sum(total_detections), 0) AS alerts, "
+                 f"max(maximum_score) AS max_score, max(screened_at) AS last_screened, "
+                 f"bool_or(screening_status = 'HIT') AS any_hit, bool_or(screening_status = 'ERROR') AS any_error, "
+                 f"bool_or(COALESCE(screening_details->'duplicate_check'->>'is_duplicate','false') = 'true') AS any_dup "
+                 f"FROM {r} WHERE message_id = m.message_id) agg ON TRUE)")
+        state = "CASE WHEN c.any_hit THEN 'HIT' WHEN c.any_error THEN 'ERROR' ELSE 'CLEAR' END"
+        status_clause = {"HIT": "c.any_hit", "ERROR": "c.any_error AND NOT c.any_hit",
+                         "CLEAR": "NOT c.any_hit AND NOT c.any_error"}.get(status, "TRUE")
+        dup_clause = "c.any_dup" if duplicates_only else "TRUE"
+        try:
+            with engine.connect() as conn:
+                totals = {row["state"]: int(row["count"]) for row in conn.execute(text(
+                    f"{cases} SELECT {state} AS state, count(*) AS count FROM cases c GROUP BY 1"), params).mappings().all()}
+                duplicate_total = conn.execute(text(f"{cases} SELECT count(*) FROM cases c WHERE c.any_dup"), params).scalar_one()
+                total = conn.execute(text(f"{cases} SELECT count(*) FROM cases c WHERE {status_clause} AND {dup_clause}"),
+                                     params).scalar_one()
+                order = case_order_by(sort, direction).replace("agg.", "c.")
+                rows = conn.execute(text(
+                    f"{cases} SELECT m.message_id, m.message_reference, m.message_type, m.direction, m.sender_bic, "
+                    f"m.receiver_bic, m.uetr, m.message_status{extra_columns}, c.values_screened, c.alerts, c.max_score, "
+                    f"c.last_screened, c.any_dup, {state} AS screening_status, "
+                    f"(SELECT h.event_type FROM {hist} h WHERE h.message_id = m.message_id "
+                    f"AND h.event_type IN ('BANKBI_RELEASED','BANKBI_BLOCKED','MANUAL_RELEASED','MANUAL_BLOCKED') "
+                    f"ORDER BY h.event_at DESC, h.history_id DESC LIMIT 1) AS decision_event "
+                    f"FROM cases c JOIN {m} m ON m.message_id = c.message_id WHERE {status_clause} AND {dup_clause} "
+                    f"ORDER BY {order} LIMIT :limit OFFSET :offset"), params).mappings().all()
+        except SQLAlchemyError as exc:
+            raise DatabaseUnavailable(f"Could not search the stored cases ({type(exc).__name__}).") from exc
         return {"items": [{key: _json_safe(value) for key, value in row.items()} for row in rows],
                 "total": int(total), "totals": totals, "duplicate_total": int(duplicate_total),
                 "limit": limit, "offset": offset}

@@ -642,3 +642,22 @@
 .cx-fgroups .cx-filtergrid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .cx-v2 #db-section > .cx-panel-head { align-items: center; }
 .cx-v2 #db-section > .cx-panel-head .cx-table-tools { margin: 0 0 0 auto; margin-inline-start: auto; }
+
+/* ── The selected case, below the main table ── */
+.cx-case-panel { margin-top: var(--ds-space-4); padding: var(--ds-space-4); display: grid; gap: var(--ds-space-3);
+  border: 1px solid var(--ds-border); border-inline-start: 4px solid var(--ds-primary); border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface-sunken); scroll-margin-top: var(--ds-space-4); }
+.cx-case-panel .cx-case-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: 0; background: none; border: 0; }
+.cx-case-titlebox { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.cx-case-title { margin: 0; font-size: var(--ds-fs-lg); font-weight: var(--ds-fw-semibold); overflow-wrap: anywhere; }
+.cx-case-title:focus { outline: none; }
+.cx-case-title:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.cx-case-actions { display: flex; gap: var(--ds-space-2); }
+.cx-case-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ds-space-2) var(--ds-space-4); margin: 0;
+  padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-surface); border: 1px solid var(--ds-border); }
+.cx-case-facts dt { font-size: var(--ds-fs-xs); font-weight: var(--ds-fw-medium); color: var(--ds-text-muted); }
+.cx-case-facts dd { margin: 0; font-size: var(--ds-fs-sm); font-weight: var(--ds-fw-semibold); overflow-wrap: anywhere; }
+.cx-case-alerts-head { display: flex; align-items: baseline; gap: var(--ds-space-3); margin-bottom: var(--ds-space-2); }
+.cx-case-alerts-head .cr-subhead { margin: 0; }
+.cx-table .cx-case-row.is-open > td { background: var(--ds-primary-soft); }
+.cx-alert-table td.cx-alert-screened { color: var(--ds-text-secondary); }

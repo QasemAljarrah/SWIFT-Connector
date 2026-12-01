@@ -186,6 +186,7 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     ({"POST"}, r"/api/sftp/review-queue/check", ("cases.view",)),
     ({"POST"}, r"/api/sftp/review/[^/]+", ("cases.decide",)),
     ({"GET"}, r"/api/screening-results(/[^/]+)?", ("cases.view",)),
+    ({"GET"}, r"/api/cases", ("cases.view",)),
     ({"GET"}, r"/api/mt-messages(/.*)?", ("cases.view", "screening.run")),
     ({"GET"}, r"/api/duplicate-registry(/stats)?", ("settings.manage",)),
 

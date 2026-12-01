@@ -121,3 +121,10 @@ def test_every_field_has_a_group_and_50_rows_are_allowed(tmp_path):
     assert "watchlist" not in cf.DEFAULT_FIELDS
     prefs = UserPreferences(tmp_path / "prefs.json")
     assert prefs.set("ana", "case-table", {"columns": ["score"], "page_size": 50})["page_size"] == 50
+
+
+def test_case_list_sorting_is_whitelisted():
+    assert cf.case_order_by(None, None) == "agg.last_screened DESC NULLS LAST, m.message_id DESC"
+    assert cf.case_order_by("score", "asc") == "agg.max_score ASC NULLS LAST, m.message_id DESC"
+    assert cf.case_order_by("1; DROP TABLE x", "asc") == "agg.last_screened DESC NULLS LAST, m.message_id DESC"
+    assert set(cf.DEFAULT_TABLE_COLUMNS) <= set(cf.TABLE_COLUMNS)

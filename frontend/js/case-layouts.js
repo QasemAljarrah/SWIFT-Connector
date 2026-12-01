@@ -157,35 +157,38 @@
   }
   const directionWord = value => ({ INBOUND: 'Inbound', OUTBOUND: 'Outbound' })[String(value || '').toUpperCase()] || (value || '—');
 
+  // Table rows are cases (one per payment message, from /api/cases).
   // id: [label, sort key or '', kind, cell(item)]
+  const money = item => (item.amount != null && item.amount !== ''
+    ? `${item.currency ? `${item.currency} ` : ''}${Number(item.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : '—');
   const TABLE_COLUMNS = {
     case_status: ['Case status', 'case_status', 'text', item => {
       const cell = h('span', 'cx-cell-pills');
       cell.append(caseStatusPill(item));
-      const flag = duplicateFlag(item.duplicate_check);
-      if (flag) cell.append(flag);
+      if (item.any_dup) cell.append(h('span', 'ds-status ds-status--warning cx-dup-flag', 'Possible duplicate'));
       return cell;
     }],
     reference: ['Payment reference', 'reference', 'text', item => h('strong', 'cx-ref', ref(item))],
-    name: ['Screened name', 'name', 'text', item => h('span', 'cx-clip', item.screened_value || '—')],
     type: ['Type', 'type', 'text', item => h('span', 'cr-type', item.message_type || '—')],
     direction: ['Direction', 'direction', 'text', item => document.createTextNode(directionWord(item.direction))],
     sender: ['Sender bank', 'sender', 'text', item => h('span', 'cx-mono', item.sender_bic || '—')],
     receiver: ['Receiver bank', 'receiver', 'text', item => h('span', 'cx-mono', item.receiver_bic || '—')],
-    matches: ['Matches', 'matches', 'num', item => document.createTextNode(String(item.total_detections ?? 0))],
-    score: ['Score', 'score', 'num', item => scoreMeter(item.maximum_score)],
+    amount: ['Amount', '', 'num', item => h('span', 'ds-num', money(item))],
+    values: ['Values screened', 'values', 'num', item => document.createTextNode(String(item.values_screened ?? 0))],
+    matches: ['Alerts', 'matches', 'num', item => document.createTextNode(String(item.alerts ?? 0))],
+    score: ['Top score', 'score', 'num', item => scoreMeter(item.max_score)],
     screened_at: ['Screened', 'screened_at', 'num', item => {
       const time = document.createElement('time');
-      time.dateTime = item.screened_at || '';
-      time.textContent = shortDate(item.screened_at);
-      time.title = formatDate(item.screened_at);
+      time.dateTime = item.last_screened || '';
+      time.textContent = shortDate(item.last_screened);
+      time.title = formatDate(item.last_screened);
       return time;
     }],
-    case_reference: ['Case reference', 'case_reference', 'text', item => h('span', 'cx-mono', item.screening_reference || '—')],
     uetr: ['UETR', '', 'text', item => h('span', 'cx-mono cx-clip', item.uetr || '—')],
-    result_id: ['Result #', 'result_id', 'num', item => document.createTextNode(`#${item.result_id}`)],
+    case_id: ['Case #', 'case_id', 'num', item => document.createTextNode(`#${item.message_id}`)],
   };
-  const DEFAULT_COLUMNS = ['case_status', 'reference', 'name', 'sender', 'receiver', 'score', 'screened_at'];
+  const DEFAULT_COLUMNS = ['case_status', 'reference', 'type', 'sender', 'receiver', 'amount', 'matches', 'score', 'screened_at'];
   let tablePrefs = { columns: [...DEFAULT_COLUMNS], page_size: 10 };
   let tablePrefsLoaded = false;
   let openCaseId = null;
@@ -197,7 +200,7 @@
     try {
       const value = (await api('/api/me/preferences/case-table', {}, 'case-result')).value || {};
       // The two old status columns ("Result", "Case state") are now one: "Case status".
-      const legacy = { status: 'case_status', case_state: 'case_status' };
+      const legacy = { status: 'case_status', case_state: 'case_status', result_id: 'case_id' };
       const columns = (value.columns || DEFAULT_COLUMNS).map(id => legacy[id] || id)
         .filter((id, index, list) => TABLE_COLUMNS[id] && list.indexOf(id) === index);
       tablePrefs = { columns: columns.length ? columns : [...DEFAULT_COLUMNS], page_size: value.page_size || 10 };
@@ -308,7 +311,7 @@
     const wrap = h('div', 'cx-table-wrap');
     const table = h('table', 'cx-table');
     table.tabIndex = -1;
-    table.append(h('caption', 'visually-hidden', 'Screening cases. Select a row to open the case under it; column headers sort all cases.'));
+    table.append(h('caption', 'visually-hidden', 'Cases, one per payment message. Select a case to see it and its alerts below the table; column headers sort all cases.'));
     const head = h('thead');
     const headRow = h('tr');
     const expandHead = h('th', 'cx-col-expand');
@@ -339,12 +342,12 @@
     const body = h('tbody');
     for (const item of items()) {
       const row = h('tr', `cx-case-row cr-result-${statusOf(item).toLowerCase()}`);
-      row.dataset.id = item.result_id;
+      row.dataset.id = item.message_id;
       const toggleCell = h('td', 'cx-col-expand');
       const toggle = h('button', 'cx-expand-btn');
       toggle.type = 'button';
       toggle.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('aria-controls', `cx-case-${item.result_id}`);
+      toggle.setAttribute('aria-controls', 'cx-case-panel');
       toggle.setAttribute('aria-label', `Open case ${ref(item)}`);
       toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
       toggle.addEventListener('click', event => { event.stopPropagation(); toggleCase(item, row); });
@@ -366,40 +369,72 @@
     view.append(wrap, foot);
   }
 
-  // Opens one case under its row (the case details are docked there); closes any other.
+  // Selecting a case shows it below the main table: its summary, then a table of all its alerts.
   function toggleCase(item, row) {
-    const opening = openCaseId !== item.result_id;
+    const opening = openCaseId !== item.message_id;
     closeCase();
     if (!opening) { row.querySelector('.cx-expand-btn')?.focus(); return; }
-    openCaseId = item.result_id;
+    openCaseId = item.message_id;
     row.classList.add('is-open');
     row.querySelector('.cx-expand-btn').setAttribute('aria-expanded', 'true');
-    const detailRow = h('tr', 'cx-case-detail');
-    detailRow.id = `cx-case-${item.result_id}`;
-    const cell = h('td');
-    cell.colSpan = row.children.length;
-    const box = h('div', 'cx-case-box');
+    const panel = h('section', 'cx-case-panel');
+    panel.id = 'cx-case-panel';
+    panel.setAttribute('aria-label', `Case ${ref(item)}`);
     const bar = h('div', 'cx-case-bar');
-    bar.append(h('strong', '', `Case ${ref(item)}`));
+    const title = h('h2', 'cx-case-title', `Case ${ref(item)}`);
+    title.tabIndex = -1;
+    const titleBox = h('div', 'cx-case-titlebox');
+    titleBox.append(title, caseStatusPill(item));
+    const actions = h('div', 'cx-case-actions');
     const hide = h('button', 'btn btn-outline-secondary btn-sm', 'Close case');
     hide.type = 'button';
     hide.addEventListener('click', () => { closeCase(); row.querySelector('.cx-expand-btn')?.focus(); });
-    bar.append(hide);
-    box.append(bar);
-    if (caseStatusOf(item) === 'ON_HOLD') box.append(heldDecision(item, row));
-    cell.append(box);
-    detailRow.append(cell);
-    row.after(detailRow);
-    dockDrawer(true);
-    box.append(drawer);
-    openResult(item.result_id);
-    // Take the user straight to the case: its row at the top, the details right under it.
-    const title = bar.querySelector('strong');
-    title.tabIndex = -1;
+    actions.append(hide);
+    bar.append(titleBox, actions);
+    panel.append(bar);
+    if (caseStatusOf(item) === 'ON_HOLD') panel.append(heldDecision(item, row));
+    const facts = h('dl', 'cx-case-facts');
+    for (const [label, value, mono] of [['Type', item.message_type], ['Direction', directionWord(item.direction)],
+      ['Sender bank', item.sender_bic, true], ['Receiver bank', item.receiver_bic, true], ['Amount', money(item)],
+      ['Values screened', String(item.values_screened ?? 0)], ['Top score', item.max_score != null ? String(Math.round(item.max_score)) : '—'],
+      ['UETR', item.uetr, true]]) {
+      const pair = h('div');
+      pair.append(h('dt', '', label), h('dd', mono ? 'cx-mono' : '', value || '—'));
+      facts.append(pair);
+    }
+    panel.append(facts);
+    const alerts = h('div', 'cx-case-alerts');
+    alerts.append(emptyState('Loading the alerts of this case…'));
+    panel.append(alerts);
+    view.append(panel);
+    loadCaseAlerts(item, alerts, actions);
     requestAnimationFrame(() => {
-      row.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      panel.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       title.focus({ preventScroll: true });
     });
+  }
+
+  async function loadCaseAlerts(item, box, actions) {
+    try {
+      const data = await api(`/api/mt-messages/${encodeURIComponent(item.message_id)}`, {}, 'database');
+      if (openCaseId !== item.message_id) return;
+      const results = data.screening_results || [];
+      const detections = results.flatMap(result => (result.detections || []).map(detection => ({
+        ...detection, screened_value: detection.original_value || result.screening_details?.request_body?.name || '' })));
+      const head = h('div', 'cx-case-alerts-head');
+      head.append(h('h3', 'cr-subhead', `Alerts · ${detections.length}`),
+        h('span', 'muted', `${results.length} value${results.length === 1 ? '' : 's'} screened`));
+      box.replaceChildren(head, alertsTable(detections, '', true));
+      if (results.length) {
+        const full = h('button', 'btn btn-outline-secondary btn-sm', 'Full screening details');
+        full.type = 'button';
+        full.title = 'Message, history and technical details of the latest screening';
+        full.addEventListener('click', () => openResult(results[0].result_id));
+        actions.prepend(full);
+      }
+    } catch (error) {
+      if (openCaseId === item.message_id) box.replaceChildren(emptyState(error.message));
+    }
   }
 
   // A held case: a person releases or blocks it here, unless BankBI decides it.
@@ -471,13 +506,12 @@
 
   function closeCase() {
     if (openCaseId == null) return;
-    view.querySelector('.cx-case-detail')?.remove();
+    document.getElementById('cx-case-panel')?.remove();
     view.querySelectorAll('.cx-case-row.is-open').forEach(row => {
       row.classList.remove('is-open');
       row.querySelector('.cx-expand-btn')?.setAttribute('aria-expanded', 'false');
     });
     openCaseId = null;
-    dockDrawer(false);
   }
 
   // Board -----------------------------------------------------------------------

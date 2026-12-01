@@ -61,10 +61,18 @@ SORT_COLUMNS: dict[str, str] = {
     "case_reference": "r.screening_reference",
 }
 
-# Columns a user can show in the Case results table, and the ones shown at first.
-TABLE_COLUMNS = ("case_status", "reference", "name", "type", "direction", "sender", "receiver",
-                 "matches", "score", "screened_at", "case_reference", "uetr", "result_id")
-DEFAULT_TABLE_COLUMNS = ["case_status", "reference", "name", "sender", "receiver", "score", "screened_at"]
+# Case-level sorting (one row per payment message): id -> SQL over m (message) and agg (its results).
+CASE_SORT_COLUMNS: dict[str, str] = {
+    "screened_at": "agg.last_screened", "score": "agg.max_score", "matches": "agg.alerts", "values": "agg.values_screened",
+    "reference": "m.message_reference", "type": "m.message_type", "direction": "m.direction",
+    "sender": "m.sender_bic", "receiver": "m.receiver_bic", "case_id": "m.message_id",
+    "case_status": "CASE WHEN agg.any_hit THEN 1 WHEN agg.any_error THEN 2 ELSE 3 END",
+}
+
+# Columns a user can show in the Case results table (one row per case), and the ones shown at first.
+TABLE_COLUMNS = ("case_status", "reference", "type", "direction", "sender", "receiver", "amount",
+                 "values", "matches", "score", "screened_at", "uetr", "case_id")
+DEFAULT_TABLE_COLUMNS = ["case_status", "reference", "type", "sender", "receiver", "amount", "matches", "score", "screened_at"]
 LEGACY_COLUMNS = {"status": "case_status", "case_state": "case_status"}   # two old columns, now one
 
 # One status per case, from the decision, the hold queue and the screening result.
@@ -84,6 +92,15 @@ def case_status(screening_status: str | None, decision_event: str | None, on_hol
         return "FAILED"
     return "CLEAR"
 PAGE_SIZES = (10, 20, 50)
+
+
+def case_order_by(sort: str | None, direction: str | None) -> str:
+    """ORDER BY for the case list; most recently screened first by default."""
+    column = CASE_SORT_COLUMNS.get(sort or "")
+    if not column:
+        return "agg.last_screened DESC NULLS LAST, m.message_id DESC"
+    way = "ASC" if (direction or "").lower() == "asc" else "DESC"
+    return f"{column} {way} NULLS LAST, m.message_id DESC"
 
 
 def order_by(sort: str | None, direction: str | None) -> str:

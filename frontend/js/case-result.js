@@ -564,13 +564,14 @@ async function searchDatabase(append = false, keepPage = false) {
   if (state.waiting) params.set('waiting', 'true');
   for (const [key, value] of Object.entries(state.filters || {})) if (String(value).trim()) params.set(key, value);
   if (state.duplicates) params.set('duplicates', 'true');
-  const data = await api(`/api/screening-results?${params}`, {}, 'database');
+  // The table lists cases (one row per payment message); the other layouts list screening results.
+  const data = await api(`${paging ? '/api/cases' : '/api/screening-results'}?${params}`, {}, 'database');
   updateKpis(data.totals, data.duplicate_total);
   const list = $('db-list');
   if (!append) { list.replaceChildren(); state.items = []; }
   state.items.push(...data.items);
   state.total = data.total;
-  for (const item of data.items) list.append(resultRow(item));
+  if (!paging) for (const item of data.items) list.append(resultRow(item));
   if (!list.children.length) {
     list.append(emptyState(state.duplicates ? 'No possible duplicate payments found.'
       : state.query ? `No results match “${state.query}”. Try a shorter reference or clear the search.`
@@ -579,7 +580,7 @@ async function searchDatabase(append = false, keepPage = false) {
   state.offset += data.items.length;
   if (paging) paging.total = data.total;
   const filterName = { hit: 'Possible matches', dup: 'Possible duplicate payments', clear: 'Clear results', error: 'Failed screenings' }[activeFilter()];
-  $('db-title').textContent = state.query ? `Results for “${state.query}”` : filterName || 'Recent screening results';
+  $('db-title').textContent = state.query ? `Results for “${state.query}”` : filterName || (paging ? 'Cases' : 'Recent screening results');
   $('db-count').textContent = `Showing ${Math.min(state.offset, data.total)} of ${data.total}`;
   $('load-more').classList.toggle('d-none', Boolean(paging) || state.offset >= data.total);
   window.CaseLayouts?.render(append);
@@ -691,7 +692,7 @@ const ALERT_TIPS = {
   none: 'The screening engine gave no score for this alert.',
 };
 
-function alertsTable(detections, screenedValue) {
+function alertsTable(detections, screenedValue, showScreened = false) {
   const SR = window.ScreeningResults;
   const wrap = h('div', 'cx-alerts');
   if (!detections.length) {
@@ -704,8 +705,9 @@ function alertsTable(detections, screenedValue) {
   table.append(h('caption', 'visually-hidden', 'Alerts of this case. Select an alert to see its details under it.'));
   const head = h('thead');
   const headRow = h('tr');
-  for (const [label, cls] of [['', 'cx-col-expand'], ['#', 'num'], ['Score', ''], ['Matched name', ''], ['Watch list', ''],
-    ['Entry', ''], ['Name type', ''], ['Field', '']]) {
+  const heads = [['', 'cx-col-expand'], ['#', 'num'], ['Score', ''], ...(showScreened ? [['Screened value', '']] : []),
+    ['Matched name', ''], ['Watch list', ''], ['Entry', ''], ['Name type', ''], ['Field', '']];
+  for (const [label, cls] of heads) {
     const th = h('th', cls, label);
     th.scope = 'col';
     headRow.append(th);
@@ -725,7 +727,10 @@ function alertsTable(detections, screenedValue) {
     const score = h('td');
     score.append(scoreMeter(alert.score), h('small', `cx-band band-${band.key}`, band.label));
     const field = detection?.field_tag && detection.field_tag !== 'UNMAPPED' ? `:${detection.field_tag}:` : '—';
-    row.append(toggleCell, h('td', 'num', String(index + 1)), score, h('td', 'cx-alert-name', alert.name),
+    const screened = detection?.screened_value || screenedValue || detection?.original_value || '';
+    row.append(toggleCell, h('td', 'num', String(index + 1)), score);
+    if (showScreened) row.append(h('td', 'cx-alert-screened', screened || '—'));
+    row.append(h('td', 'cx-alert-name', alert.name),
       h('td', '', SR.listLabel(alert.list) || '—'), h('td', 'cx-mono', alert.entry || '—'),
       h('td', '', SR.nameTypeLabel(alert.nameType) || '—'), h('td', 'cx-mono', field));
     const open = () => {
@@ -741,7 +746,7 @@ function alertsTable(detections, screenedValue) {
       const detail = h('tr', 'cx-alert-detail');
       const cell = h('td');
       cell.colSpan = row.children.length;
-      cell.append(alertDetail(alert, detection, screenedValue, band, field));
+      cell.append(alertDetail(alert, detection, screened, band, field));
       detail.append(cell);
       row.after(detail);
     };
