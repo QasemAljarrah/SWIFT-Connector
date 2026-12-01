@@ -73,7 +73,7 @@ def test_standard_user_only_reaches_granted_pages():
         "username": "analyst1", "password": "Passw0rd!", "display_name": "Ana Lyst",
         "role": "user", "permissions": ["bic.view", "reports.view"]})
     assert created.status_code == 200, created.text
-    assert created.json()["user"]["permissions"] == ["bic.view", "reports.view"]
+    assert created.json()["user"]["permissions"] == ["bic.view", "reports.view", "format.mt", "format.mx"]   # no format chosen: both
 
     user_client = TestClient(client.app)
     response, _ = sign_in(user_client, "analyst1", "Passw0rd!")
@@ -101,7 +101,7 @@ def test_permission_changes_apply_to_existing_sessions():
                            json={"permissions": ["risk.manage"]})
     assert patched.status_code == 200
     # risk.manage implies risk.view
-    assert patched.json()["user"]["permissions"] == ["risk.view", "risk.manage"]
+    assert patched.json()["user"]["permissions"] == ["risk.view", "risk.manage", "format.mt", "format.mx"]
     assert user_client.get("/api/risk-countries").status_code == 200
     assert user_client.get("/api/bic-directory").status_code == 403
 
@@ -301,3 +301,25 @@ def test_case_list_needs_case_rights_and_checks_its_sort():
     other = TestClient(app)
     sign_in(other, "bicuser", "Passw0rd!")
     assert other.get("/api/cases").status_code == 403
+
+
+def test_message_formats_limit_screening_and_cases():
+    from backend.permissions import clean_permissions, message_family, message_formats
+    assert message_formats("user", ["cases.view", "format.mt"]) == {"MT"}
+    assert message_formats("user", ["cases.view"]) == {"MT", "MX"}          # none chosen (older accounts): both
+    assert message_formats("admin", []) == {"MT", "MX"}
+    assert "format.mx" not in clean_permissions(["format.mt"])
+    assert message_family("pacs.008.001.08") == "MX" and message_family("MT103") == "MT"
+
+    app, client = make_client()
+    _, token = sign_in(client, "admin", "Admin@123")
+    client.post("/api/users", headers={"X-CSRF-Token": token}, json={
+        "username": "mtonly", "password": "Passw0rd!", "permissions": ["screening.run", "cases.view", "format.mt"]})
+    user = TestClient(app)
+    _, user_token = sign_in(user, "mtonly", "Passw0rd!")
+    mx = "<Document xmlns='urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08'><FIToFICstmrCdtTrf/></Document>"
+    refused = user.post("/api/messages/preview", headers={"X-CSRF-Token": user_token}, json={"raw_message": mx})
+    assert refused.status_code == 403 and "only work with MT" in refused.json()["detail"]
+    assert user.get("/api/cases?message_family=MX").status_code == 403
+    catalog = user.get("/api/screening-results/filters").json()
+    assert catalog["formats"] == ["MT"] and all(field["id"] != "message_family" for field in catalog["fields"])

@@ -50,7 +50,7 @@ from .duplicate_service import (
 )
 from .permissions import (PERMISSIONS, DEFAULT_USER_PERMISSIONS, PUBLIC, ROLE_USER,
                           default_permissions_for, effective_permissions, is_allowed, landing_page,
-                          normalize_role, requirement_for)
+                          message_family, message_formats, normalize_role, requirement_for)
 from .reports import REPORTS, build_report
 from .session_manager import InMemorySessionStore, SessionStore, UserSession
 from .sftp_service import (
@@ -1030,12 +1030,14 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     @app.post("/api/aml/screen-mt")
     async def screen_mt_message(payload: MTScreeningSubmission, request: Request):
         check_csrf(request)
+        require_format(request, "MX" if looks_like_mx(payload.raw_message) else "MT")
         return await run_screening(request, payload.raw_message, payload.message_type)
 
     @app.post("/api/aml/screen-message")
     async def screen_any_message(payload: MessageScreeningSubmission, request: Request):
         """Screen an MT (FIN) or MX (ISO 20022 XML) message; the type is detected."""
         check_csrf(request)
+        require_format(request, "MX" if looks_like_mx(payload.raw_message) else "MT")
         return await run_screening(request, payload.raw_message, payload.message_type)
 
     @app.post("/api/messages/preview")
@@ -1044,6 +1046,7 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         check_csrf(request)
         detected_type, message_type = classify_message(payload.raw_message, payload.message_type)
         family = "MX" if looks_like_mx(payload.raw_message) else "MT"
+        require_format(request, family)
         setting = (app.state.mt_config.get("types") or {}).get(message_type) or {}
         screening_fields = extract_screening_fields(payload.raw_message, message_type, app.state.mt_config)
         # Same list the screening run uses: party fields, then bank names and countries from BICs.
@@ -1528,17 +1531,18 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             raise HTTPException(503, str(exc)) from exc
 
     @app.get("/api/mt-messages/{message_id}")
-    async def get_stored_mt_message(message_id: int):
+    async def get_stored_mt_message(message_id: int, request: Request):
         try:
             stored = app.state.database.get_message(message_id)
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
         if stored is None:
             raise HTTPException(404, "Stored SWIFT message not found")
+        require_format(request, message_family((stored.get("message") or {}).get("message_type")))
         return stored
 
     @app.get("/api/mt-messages/{message_id}/duplicate-check")
-    async def stored_message_duplicate_check(message_id: int):
+    async def stored_message_duplicate_check(message_id: int, request: Request):
         """Live duplicate check of a stored message against the other stored messages."""
         try:
             stored = app.state.database.get_result_message(message_id)
@@ -1546,7 +1550,33 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
             raise HTTPException(503, str(exc)) from exc
         if stored is None:
             raise HTTPException(404, "Stored SWIFT message not found")
+        require_format(request, message_family(stored.get("message_type")))
         return analyze_duplicate(stored["raw_message"], app.state.database, message_id=message_id)
+
+    # ── Message formats a user may work with (MT, MX or both) ─────────────────────
+    def allowed_formats(request: Request) -> set[str]:
+        identity = resolve_identity(request)
+        if identity is None:                     # internal calls without a signed-in user
+            return {"MT", "MX"}
+        return message_formats(identity.role, identity.permissions)
+
+    def require_format(request: Request, family: str) -> None:
+        allowed = allowed_formats(request)
+        if family not in allowed:
+            only = " and ".join(sorted(allowed)) or "no"
+            raise HTTPException(403, f"Your account may only work with {only} messages, not {family}. "
+                                     "Ask an administrator to change your message formats.")
+
+    def scope_filters(request: Request, filters: dict[str, Any]) -> dict[str, Any]:
+        """Limit a case search to the user's formats: one format allowed -> only that format."""
+        allowed = allowed_formats(request)
+        if len(allowed) == 2:
+            return filters
+        family = next(iter(allowed))
+        asked = filters.get("message_family")
+        if asked and asked != family:
+            raise HTTPException(403, f"Your account may only see {family} messages.")
+        return {**filters, "message_family": family}
 
     def add_case_status(items: list[dict[str, Any]]) -> None:
         """One case status per row; held messages also say whether a person may release / block them."""
@@ -1577,8 +1607,8 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         if sort and sort not in case_filters.CASE_SORT_COLUMNS:
             raise HTTPException(422, "This column cannot be sorted.")
         try:
-            filters = case_filters.clean_filters(
-                {key: value for key, value in request.query_params.items() if key in case_filters.FIELDS})
+            filters = scope_filters(request, case_filters.clean_filters(
+                {key: value for key, value in request.query_params.items() if key in case_filters.FIELDS}))
             ids = None
             if waiting:
                 ids = [int(record["message_id"]) for record in history_tracker.pending_reviews()
@@ -1593,10 +1623,13 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         return data
 
     @app.get("/api/screening-results/filters")
-    async def screening_result_filters():
+    async def screening_result_filters(request: Request):
         """The filter fields the Case results page can offer (users choose which ones they show)."""
-        return {"fields": case_filters.catalog(), "default_fields": case_filters.DEFAULT_FIELDS,
-                "groups": case_filters.GROUPS}
+        fields = case_filters.catalog()
+        if len(allowed_formats(request)) < 2:          # one format only: nothing to choose
+            fields = [field for field in fields if field["id"] != "message_family"]
+        return {"fields": fields, "default_fields": case_filters.DEFAULT_FIELDS,
+                "groups": case_filters.GROUPS, "formats": sorted(allowed_formats(request))}
 
     @app.get("/api/screening-results")
     async def search_screening_results(request: Request,
@@ -1615,6 +1648,7 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                 {key: value for key, value in request.query_params.items() if key in case_filters.FIELDS})
         except case_filters.FilterError as exc:
             raise HTTPException(422, str(exc)) from exc
+        filters = scope_filters(request, filters)
         try:
             extra = {"filters": filters} if filters else {}     # stores without filter support still work
             if sort:
@@ -1632,13 +1666,14 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         return data
 
     @app.get("/api/screening-results/{result_id}")
-    async def get_screening_result(result_id: int):
+    async def get_screening_result(result_id: int, request: Request):
         try:
             stored = app.state.database.get_result(result_id)
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
         if stored is None:
             raise HTTPException(404, "Stored screening result not found")
+        require_format(request, message_family((stored.get("message") or {}).get("message_type")))
         return stored
 
     @app.post("/api/auth/logout")
@@ -1794,6 +1829,12 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         record = history_tracker.get_record(record_id)
         if record is None or record.get("review_state") != "PENDING":
             raise HTTPException(404, "Pending SFTP review was not found")
+        held_type = record.get("message_type")
+        if not held_type and str(record.get("message_id") or "").isdigit():
+            held = await asyncio.to_thread(app.state.database.get_result_message, int(record["message_id"]))
+            held_type = (held or {}).get("message_type")
+        if held_type:
+            require_format(request, message_family(held_type))
         if not await asyncio.to_thread(app.state.bankbi_decisions.manual_allowed, record):
             raise HTTPException(409, "This message is decided in BankBI (PIO_AML_CUSTOMERS.FINAL_STATUS). "
                                      "Case Results is for viewing and audit only.")

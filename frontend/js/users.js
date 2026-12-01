@@ -148,9 +148,11 @@
       role.appendChild(el('span', 'role-badge ' + user.role, user.role === 'admin' ? 'Administrator' : 'Standard user'));
 
       const access = el('td', 'um-hide-sm');
-      const count = (user.permissions || []).length;
+      const regular = state.catalog.filter((perm) => !isFormat(perm));
+      const count = (user.permissions || []).filter((key) => regular.some((perm) => perm.key === key)).length;
       access.appendChild(el('span', 'um-perm-count',
-        user.role === 'admin' ? 'Full access' : count + ' of ' + state.catalog.length + ' permissions'));
+        user.role === 'admin' ? 'Full access' : count + ' of ' + regular.length + ' permissions'));
+      if (user.role !== 'admin') access.appendChild(el('span', 'um-format-badge', formatLabel(user.permissions || [])));
 
       const status = el('td');
       if (!user.is_active) status.appendChild(el('span', 'status-badge inactive', 'Inactive'));
@@ -211,7 +213,42 @@
   }
 
   // ── Permission checklist ───────────────────────────────────────────────────
-  const REQUIRES = { 'cases.decide': 'cases.view', 'risk.manage': 'risk.view' };
+  const REQUIRES = { 'cases.decide': 'cases.view', 'risk.manage': 'risk.view', 'bic.manage': 'bic.view' };
+  const FORMATS = [['MT only', ['format.mt']], ['MX only', ['format.mx']], ['MT and MX', ['format.mt', 'format.mx']]];
+  const isFormat = (perm) => perm.kind === 'format';
+  function formatLabel(permissions) {
+    const mt = permissions.includes('format.mt'), mx = permissions.includes('format.mx');
+    return mt && !mx ? 'MT only' : mx && !mt ? 'MX only' : 'MT and MX';
+  }
+
+  // Message formats: one choice of three (a user always has at least one format).
+  function formatChoice(section, isAdmin) {
+    const group = el('div', 'perm-formats');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', 'Message formats this user may screen and see');
+    const current = isAdmin ? 'MT and MX' : formatLabel([...state.permissions]);
+    FORMATS.forEach(([label, keys]) => {
+      const option = el('label', 'perm-format' + (label === current ? ' checked' : '') + (isAdmin ? ' disabled' : ''));
+      const input = el('input', 'form-check-input');
+      input.type = 'radio';
+      input.name = 'perm-format';
+      input.value = label;
+      input.checked = label === current;
+      input.disabled = isAdmin;
+      input.addEventListener('change', () => {
+        state.permissions.delete('format.mt');
+        state.permissions.delete('format.mx');
+        keys.forEach((key) => state.permissions.add(key));
+        renderPermissions();
+        document.querySelector('.perm-formats input:checked')?.focus();
+      });
+      option.append(input, el('span', '', label));
+      group.appendChild(option);
+    });
+    section.appendChild(group);
+    section.appendChild(el('div', 'perm-item-desc perm-formats-help',
+      'Which messages this user may screen, and whose cases they see in Case Result.'));
+  }
 
   function togglePermission(key, on) {
     if (on) {
@@ -243,6 +280,12 @@
       const section = el('div', 'perm-group');
       const title = el('div', 'perm-group-title');
       title.appendChild(el('span', '', group.name));
+      if (group.items.every(isFormat)) {
+        section.appendChild(title);
+        formatChoice(section, isAdmin);
+        host.appendChild(section);
+        return;
+      }
       if (!isAdmin) {
         const allOn = group.items.every((p) => state.permissions.has(p.key));
         const toggle = el('button', '', allOn ? 'Clear all' : 'Select all');

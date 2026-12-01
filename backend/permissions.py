@@ -41,6 +41,10 @@ PERMISSIONS: list[dict[str, str]] = [
      "description": "Upload a new SWIFTRef BIC directory file, which replaces the whole directory. Requires “BIC directory”."},
     {"key": "reports.view", "group": "Intelligence & data", "label": "Reports",
      "description": "Generate and export operational reports."},
+    {"key": "format.mt", "group": "Message formats", "label": "MT messages (SWIFT FIN)", "kind": "format",
+     "description": "Screen MT messages and see their cases."},
+    {"key": "format.mx", "group": "Message formats", "label": "MX messages (ISO 20022)", "kind": "format",
+     "description": "Screen MX messages and see their cases."},
     {"key": "settings.manage", "group": "System", "label": "Control Center & configuration",
      "description": "Change matcher, database, message rules, SFTP and duplicate-check settings."},
 ]
@@ -50,7 +54,7 @@ ALL_PERMISSIONS: tuple[str, ...] = tuple(item["key"] for item in PERMISSIONS)
 PERMISSION_REQUIRES = {"cases.decide": "cases.view", "risk.manage": "risk.view", "bic.manage": "bic.view"}
 
 DEFAULT_USER_PERMISSIONS: tuple[str, ...] = (
-    "screening.run", "cases.view", "risk.view", "bic.view", "reports.view",
+    "screening.run", "cases.view", "risk.view", "bic.view", "reports.view", "format.mt", "format.mx",
 )
 # Used only for accounts created by older versions with the read-only "viewer" role.
 LEGACY_VIEWER_PERMISSIONS: tuple[str, ...] = (
@@ -78,10 +82,28 @@ def normalize_role(role: str | None) -> str:
 def clean_permissions(permissions: Iterable[str] | None) -> list[str]:
     """Drop unknown keys, add implied prerequisites, keep catalog order."""
     granted = {p for p in (permissions or []) if p in ALL_PERMISSIONS}
+    # A user always works with at least one message format; none chosen (e.g. accounts from
+    # before formats existed) means both.
+    if not granted & set(FORMAT_PERMISSIONS.values()):
+        granted |= set(FORMAT_PERMISSIONS.values())
     for permission, prerequisite in PERMISSION_REQUIRES.items():
         if permission in granted:
             granted.add(prerequisite)
     return [p for p in ALL_PERMISSIONS if p in granted]
+
+
+FORMAT_PERMISSIONS = {"MT": "format.mt", "MX": "format.mx"}
+
+
+def message_formats(role: str | None, permissions: Iterable[str] | None) -> set[str]:
+    """The message formats ("MT", "MX") a user may screen and see."""
+    granted = set(effective_permissions(role, permissions))
+    return {family for family, key in FORMAT_PERMISSIONS.items() if key in granted}
+
+
+def message_family(message_type: str | None) -> str:
+    """MX types are ISO 20022 names with a dot (pacs.008.001.08); everything else is MT."""
+    return "MX" if "." in str(message_type or "") else "MT"
 
 
 def default_permissions_for(stored_role: str | None) -> list[str]:

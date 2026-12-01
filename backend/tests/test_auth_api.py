@@ -258,7 +258,7 @@ def test_customer_screening_and_database_pages_are_removed(tmp_path, monkeypatch
     assert client.post("/api/aml/send-request", headers=headers, json={"body": {"name": "A"}}).status_code == 404
     from backend.permissions import ALL_PERMISSIONS, LANDING_PAGES, clean_permissions
     assert "records.view" not in ALL_PERMISSIONS
-    assert clean_permissions(["records.view", "cases.view"]) == ["cases.view"]
+    assert clean_permissions(["records.view", "cases.view"]) == ["cases.view", "format.mt", "format.mx"]
     assert not {"/screening", "/database"} & {path for path, _ in LANDING_PAGES}
 
 
