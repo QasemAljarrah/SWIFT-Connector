@@ -1442,3 +1442,15 @@ body:not(.sidebar-collapsed) .cc-savebar { left: calc(50% + 144px); }
 .cc-toggle-grid-sm { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .cc-option-sm small { font-size: var(--ds-fs-xs); }
 #dup-fields-summary { color: var(--ds-text-secondary); font-weight: var(--ds-fw-medium); margin-top: var(--ds-space-3); }
+
+/* ── Automatic updates · simpler layout ── */
+.rs-sanctions-check { display: flex; align-items: flex-start; gap: var(--ds-space-2); margin-top: var(--ds-space-4); }
+.rs-sanctions-check small { display: block; }
+.rs-source-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin: var(--ds-space-2) 0 0; font-size: var(--ds-fs-sm); }
+.rs-source-edit { margin-top: var(--ds-space-3); }
+.rs-source-edit > summary { font-weight: var(--ds-fw-semibold); color: var(--ds-primary-text); width: max-content; }
+.rs-source-edit[open] > summary { margin-bottom: var(--ds-space-3); }
+.rs-advanced { margin-top: var(--ds-space-2); }
+.rs-advanced > summary { padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
+.rs-advanced[open] > summary { margin-bottom: var(--ds-space-4); }
+.rs-advanced > .cc-section + .cc-section { margin-top: var(--ds-space-4); }

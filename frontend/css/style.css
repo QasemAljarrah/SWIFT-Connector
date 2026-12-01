@@ -2165,3 +2165,17 @@ body.cr-no-scroll {
   .risk-filter-row { flex-direction: column; align-items: stretch; }
   .risk-search-input { min-width: 0; }
 }
+
+/* Risk country card: sanctions authorities and footer */
+.risk-auths { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.risk-auth {
+  display: inline-block; padding: 1px 8px; border-radius: var(--ds-radius-full);
+  background: var(--ds-danger-soft); color: var(--ds-danger);
+  font-size: var(--ds-fs-xs); font-weight: var(--ds-fw-semibold); cursor: help;
+}
+.risk-card { display: flex; flex-direction: column; }
+.risk-card-foot {
+  margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-4); border-top: 1px solid var(--ds-border);
+}
+.risk-card-foot small { color: var(--ds-text-muted); font-size: var(--ds-fs-xs); }

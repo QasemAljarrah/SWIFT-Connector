@@ -300,6 +300,17 @@ Open `docs/user-manual.html` in a browser. It contains the system diagram, the m
 
 ## High Risk Countries (`/high-risk`): one page for all country settings
 
+**Sanctions line.** With "Also fill in sanctions" on (Automatic updates), every update also fills each
+listed country's *Sanctions* (e.g. `UN, OFAC, EU, UK`) from official sources: the EU Sanctions Map API
+(EU and UN regimes), OFAC's programme list, and GOV.UK's UK regimes by country. Programme names are kept
+in `risk_countries.metadata.sanctions` and shown when you hover a badge. Only countries already on the
+list are filled in (no country is added this way); thematic regimes are ignored; an authority that
+cannot be read keeps its previous value; a value typed by hand stays when no official programme exists.
+
+**Delete a country** (needs *Edit high-risk countries*): the Delete button on its card removes the row.
+If an automatic update source still lists the country, the next update adds it again.
+
+
 Three tabs (each shown only with its permission; `/risk-sync` and `/risk-sync-log` open the
 matching tab). Country detection lives in SWIFT Configuration (`/swift-configuration#country`);
 old `/high-risk#detection` links redirect there.

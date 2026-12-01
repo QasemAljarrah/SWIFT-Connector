@@ -196,6 +196,7 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     # Intelligence
     ({"GET"}, r"/api/risk-countries", ("risk.view",)),
     ({"POST"}, r"/api/risk-countries", ("risk.manage",)),
+    ({"DELETE"}, r"/api/risk-countries/[^/]+", ("risk.manage",)),
     # High-risk country automatic updates: settings and runs need "Edit", the log needs "View".
     ({"GET"}, r"/api/risk-sync", ("risk.manage",)),
     ({"POST"}, r"/api/risk-sync/(config|test|run|import)", ("risk.manage",)),

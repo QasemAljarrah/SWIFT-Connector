@@ -22,7 +22,11 @@ function renderCard(c) {
   const rows = [];
   if (c.fatf_status)      rows.push(`<dt>FATF Status</dt><dd>${esc(c.fatf_status)}</dd>`);
   if (c.action_required)  rows.push(`<dt>Action Required</dt><dd>${esc(c.action_required)}</dd>`);
-  if (c.sanctions_regime) rows.push(`<dt>Sanctions</dt><dd>${esc(c.sanctions_regime)}</dd>`);
+  if (c.sanctions_regime) rows.push(`<dt>Sanctions</dt><dd>${sanctionsHtml(c)}</dd>`);
+  const checked = c.sanctions_checked_at ? new Date(c.sanctions_checked_at) : null;
+  const origin = [c.list_source ? `From ${esc(c.list_source)}` : 'Added by hand',
+    checked && !Number.isNaN(checked.getTime()) ? `sanctions checked ${esc(checked.toLocaleDateString())}` : '']
+    .filter(Boolean).join(' · ');
 
   return `
 <div class="risk-card ${catClass}">
@@ -38,7 +42,63 @@ function renderCard(c) {
     </div>
   </div>
   ${rows.length ? `<div class="risk-card-body"><dl class="risk-detail">${rows.join('')}</dl></div>` : ''}
+  <div class="risk-card-foot">
+    <small>${origin}</small>
+    <button type="button" class="btn btn-sm btn-outline-danger" data-requires="risk.manage"
+      data-delete="${esc(String(c.country_id))}" data-name="${esc(c.country_name)}" data-source="${esc(c.list_source || '')}"
+      aria-label="Delete ${esc(c.country_name)}">Delete</button>
+  </div>
 </div>`;
+}
+
+// One badge per authority (UN, OFAC, EU, UK); hover or focus shows the programmes.
+function sanctionsHtml(c) {
+  const programs = c.sanctions_programs || {};
+  const known = ['UN', 'OFAC', 'EU', 'UK'].filter(a => (programs[a] || []).length);
+  if (!known.length) return esc(c.sanctions_regime);
+  return `<span class="risk-auths">${known.map(a => {
+    const names = programs[a].join('; ');
+    return `<span class="risk-auth" tabindex="0" title="${esc(names)}">${a}<span class="visually-hidden">: ${esc(names)}</span></span>`;
+  }).join('')}</span>`;
+}
+
+// ── Delete a country ─────────────────────────────────────────────────────────
+let pendingDelete = null;
+
+function openDeleteDialog(button) {
+  pendingDelete = { id: button.dataset.delete, name: button.dataset.name, button };
+  document.getElementById('risk-delete-name').textContent = pendingDelete.name;
+  document.getElementById('risk-delete-sync').hidden = !button.dataset.source;
+  document.getElementById('risk-delete-error').classList.add('d-none');
+  document.getElementById('risk-delete-dialog').showModal();
+  document.getElementById('risk-delete-cancel').focus();
+}
+
+async function confirmDelete() {
+  if (!pendingDelete) return;
+  const confirmButton = document.getElementById('risk-delete-confirm');
+  const error = document.getElementById('risk-delete-error');
+  confirmButton.setAttribute('aria-busy', 'true');
+  confirmButton.disabled = true;
+  try {
+    const res = await fetch(`/api/risk-countries/${encodeURIComponent(pendingDelete.id)}`, {
+      method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': await getCsrfToken() },
+    });
+    if (!res.ok && res.status !== 404) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || `HTTP ${res.status}`);
+    }
+    document.getElementById('risk-delete-dialog').close();
+    window.SwiftUI?.toast?.(`${pendingDelete.name} was deleted from the risk list.`, 'success');
+    pendingDelete = null;
+    await loadCountries();
+  } catch (err) {
+    error.textContent = `Could not delete: ${err.message}`;
+    error.classList.remove('d-none');
+  } finally {
+    confirmButton.removeAttribute('aria-busy');
+    confirmButton.disabled = false;
+  }
 }
 
 function getFilters() {
@@ -69,9 +129,9 @@ function renderGrid(countries) {
   const status = document.getElementById('risk-status');
   if (!countries.length) {
     grid.innerHTML = `
-<div class="risk-empty">
-  <div class="risk-empty-icon">🌍</div>
-  <p class="mb-0">No countries match the current filter.</p>
+<div class="ds-state ds-state--empty">
+  <p class="ds-state__title">No countries match</p>
+  <p class="ds-state__text">Try another search or choose “All”.</p>
 </div>`;
     status.textContent = '';
     return;
@@ -83,7 +143,7 @@ function renderGrid(countries) {
 async function loadCountries() {
   const grid = document.getElementById('risk-grid');
   const msg  = document.getElementById('risk-message');
-  grid.innerHTML = '<div class="risk-loading">Loading risk countries…</div>';
+  grid.innerHTML = '<div class="ds-state" role="status"><span class="ds-spinner" aria-hidden="true"></span><p class="ds-state__text">Loading risk countries…</p></div>';
   msg.className  = 'alert d-none mb-3';
 
   try {
@@ -111,9 +171,9 @@ async function loadCountries() {
     applyFilters();
   } catch (err) {
     grid.innerHTML = `
-<div class="risk-empty">
-  <div class="risk-empty-icon">⚠️</div>
-  <p class="mb-0">Could not load risk countries.<span data-tech> Make sure the database is connected and the deployment script has been run.</span><span data-nontech> Please try again later or contact your administrator.</span></p>
+<div class="ds-state ds-state--error">
+  <p class="ds-state__title">Could not load risk countries</p>
+  <p class="ds-state__text"><span data-tech> Make sure the database is connected and the deployment script has been run.</span><span data-nontech> Please try again later or contact your administrator.</span></p>
 </div>`;
     // Technical error details are for administrators; the card above explains it in plain words.
     msg.textContent = err.message;
@@ -287,6 +347,13 @@ document.addEventListener('DOMContentLoaded', () => {
       alpha3Input.value = alpha3Input.value.toUpperCase();
     });
   }
+
+  document.getElementById('risk-grid').addEventListener('click', event => {
+    const button = event.target.closest('[data-delete]');
+    if (button) openDeleteDialog(button);
+  });
+  document.getElementById('risk-delete-confirm').addEventListener('click', confirmDelete);
+  document.getElementById('risk-delete-cancel').addEventListener('click', () => document.getElementById('risk-delete-dialog').close());
 
   // Close on Escape
   document.addEventListener('keydown', e => {

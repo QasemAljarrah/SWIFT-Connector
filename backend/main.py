@@ -1247,6 +1247,22 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         except DatabaseUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
 
+    @app.delete("/api/risk-countries/{country_id}")
+    async def delete_risk_country(country_id: int, request: Request,
+                                  identity: Identity = Depends(current_identity)):
+        check_csrf(request)
+        try:
+            deleted = await asyncio.to_thread(app.state.database.delete_risk_country, country_id)
+        except DatabaseUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        if deleted is None:
+            raise HTTPException(404, "The country is not on the risk list any more.")
+        app.state.country_detection.invalidate()
+        diagnostics_logger.info("risk_country_deleted country_id=%s iso2=%s category=%s by=%s",
+                                deleted["country_id"], deleted["iso_alpha2"], deleted["risk_category"],
+                                identity.username)
+        return {"deleted": True, "country": deleted}
+
     # ── High-risk country automatic updates ────────────────────────────────────
     def sync_error(exc: Exception) -> HTTPException:
         if isinstance(exc, risk_country_sync.SyncError):

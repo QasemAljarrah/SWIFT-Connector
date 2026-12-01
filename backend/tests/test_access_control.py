@@ -18,6 +18,9 @@ class NullDatabase:
     def list_risk_countries(self, **kwargs):
         return []
 
+    def delete_risk_country(self, country_id):
+        return None
+
     def list_bic_directory(self, **kwargs):
         return {"items": [], "total": 0, "kpis": {}, "top_countries": []}
 
@@ -262,3 +265,15 @@ def test_only_admins_can_choose_the_screening_api_method():
     # The screening pages' configuration no longer carries the Auth API settings.
     config = user_client.get("/api/config").json()
     assert "auth_api" not in config and config["screening_api_mode"] in {"alternative", "authenticated"}
+
+
+def test_deleting_a_risk_country_needs_edit_rights():
+    app, client = make_client()
+    _, token = sign_in(client, "admin", "Admin@123")
+    client.post("/api/users", headers={"X-CSRF-Token": token}, json={
+        "username": "viewer2", "password": "Passw0rd!", "permissions": ["risk.view"]})
+    viewer = TestClient(app)
+    _, viewer_token = sign_in(viewer, "viewer2", "Passw0rd!")
+    assert viewer.delete("/api/risk-countries/1", headers={"X-CSRF-Token": viewer_token}).status_code == 403
+    # an administrator passes the permission check (no database in this test: 503, not 403)
+    assert client.delete("/api/risk-countries/1", headers={"X-CSRF-Token": token}).status_code in (404, 503)

@@ -4,9 +4,9 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>High Risk Countries - SWIFT Screening Connector</title>
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=1" rel="stylesheet">
-  <link href="/static/css/style.css?v=11" rel="stylesheet">
-  <link href="/static/css/theme.css?v=2" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
-  <link href="/static/css/settings.css?v=41" rel="stylesheet">
+  <link href="/static/css/style.css?v=12" rel="stylesheet">
+  <link href="/static/css/theme.css?v=3" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
+  <link href="/static/css/settings.css?v=43" rel="stylesheet">
   <link href="/static/css/_risk_modal.css?v=3" rel="stylesheet">
   <script>
     (function(){
@@ -36,7 +36,7 @@
     <div class="sidebar-section-heading">OPERATIONS</div>
     <a class="btn btn-outline-secondary btn-sm" href="/configuration">
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
-      Control Center
+      System monitor
     </a>
     <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
       <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
@@ -176,8 +176,8 @@
   <section class="cc-section info-card" id="rs-auto">
     <header class="cc-section-head">
       <div>
-        <h2>Automatic update</h2>
-        <small class="muted">At the update time every enabled source below is downloaded and the list is updated.</small>
+        <h2>Keep the list up to date</h2>
+        <small class="muted">At the chosen time the FATF lists are downloaded and the countries below are added, updated or removed. Nothing changes if a source cannot be read.</small>
       </div>
       <div class="form-check form-switch ox-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="rs-enabled">
@@ -189,6 +189,10 @@
       <div class="cc-stat" id="rs-last-tile"><em>Last update</em><strong id="rs-last">–</strong></div>
       <div class="cc-stat"><em>Last result</em><strong id="rs-last-result">–</strong></div>
     </div>
+    <label class="cc-inline-check rs-sanctions-check">
+      <input class="form-check-input" type="checkbox" id="rs-sanctions">
+      <span><strong>Also fill in sanctions</strong> <small class="muted">Shows which of UN, OFAC, EU and UK have a sanctions programme for each country (from their official websites).</small></span>
+    </label>
     <div class="row g-3 mt-1">
       <div class="col-sm-6 col-md-3">
         <label class="form-label" for="rs-frequency">Update</label>
@@ -219,9 +223,9 @@
     </div>
     <footer class="cc-section-foot">
       <span class="cc-msg" id="rs-auto-msg" role="status"></span>
+      <button type="button" class="btn btn-outline-secondary" data-rs-save>Save settings</button>
       <button type="button" class="btn btn-outline-secondary" id="rs-preview">Preview changes</button>
-      <button type="button" class="btn btn-outline-primary" id="rs-run">Update now</button>
-      <button type="button" class="btn btn-primary" data-rs-save>Save settings</button>
+      <button type="button" class="btn btn-primary" id="rs-run">Update now</button>
     </footer>
   </section>
 
@@ -229,8 +233,8 @@
   <section class="cc-section info-card" id="rs-src">
     <header class="cc-section-head">
       <div>
-        <h2>Sources</h2>
-        <small class="muted">Each link lists the countries of one category. Sources run from top to bottom: a country found by an earlier source is not changed by a later one.</small>
+        <h2>Where the countries come from</h2>
+        <small class="muted">Each source gives the countries of one category. Select <strong>Edit</strong> to change a source; most banks never need to.</small>
       </div>
       <button type="button" class="btn btn-sm btn-outline-primary" id="rs-add">Add source</button>
     </header>
@@ -253,6 +257,8 @@
     </footer>
   </section>
 
+  <details class="rs-advanced">
+    <summary><strong>Advanced</strong> <span class="muted">Load a list by hand · proxy and download settings</span></summary>
   <!-- Paste / upload -->
   <section class="cc-section info-card" id="rs-imp">
     <header class="cc-section-head">
@@ -314,6 +320,7 @@
       <button type="button" class="btn btn-primary" data-rs-save>Save settings</button>
     </footer>
   </section>
+  </details>
 
   <template id="rs-source-tpl">
     <article class="rs-source" data-source>
@@ -330,6 +337,9 @@
           <button type="button" class="btn btn-sm btn-outline-danger" data-act="remove">Remove</button>
         </div>
       </header>
+      <p class="rs-source-summary" data-summary></p>
+      <details class="rs-source-edit">
+        <summary>Edit</summary>
       <div class="row g-3">
         <div class="col-12">
           <label class="form-label">Link</label>
@@ -385,6 +395,7 @@
             </div>
           </div>
         </div>
+      </details>
       </details>
       <div class="rs-test" data-test hidden></div>
     </article>
@@ -488,6 +499,16 @@
     <span><strong id="savebar-count">0</strong> section(s) have unsaved changes: <span id="savebar-names"></span></span>
     <button type="button" class="btn btn-primary btn-sm" id="save-all">Save all</button>
   </div>
+  <dialog class="ds-dialog" id="risk-delete-dialog" aria-labelledby="risk-delete-title">
+    <h2 class="h5" id="risk-delete-title">Delete <span id="risk-delete-name"></span>?</h2>
+    <p>The country is removed from the risk list and is no longer used in screening.</p>
+    <p class="alert alert-warning" id="risk-delete-sync" hidden>An automatic update source lists this country, so the next update adds it again. To keep it off, also change or switch off that source under Automatic updates.</p>
+    <p class="alert alert-danger d-none" id="risk-delete-error" role="alert"></p>
+    <div class="ds-dialog__actions">
+      <button type="button" class="btn btn-outline-secondary" id="risk-delete-cancel">Cancel</button>
+      <button type="button" class="btn btn-danger" id="risk-delete-confirm">Delete country</button>
+    </div>
+  </dialog>
 </main>
 
 <!-- ── Add Country Modal ──────────────────────────────────────────────────── -->
@@ -603,10 +624,10 @@
 <!-- ── /Add Country Modal ─────────────────────────────────────────────────── -->
 <script src="/static/js/cc-core.js?v=11"></script>
 <script src="/static/js/countries.js?v=2"></script>
-<script src="/static/js/high-risk.js?v=20261128-one"></script>
+<script src="/static/js/high-risk.js?v=20261201-del"></script>
 
 <script src="/static/js/risk-sync-common.js?v=3"></script>
-<script src="/static/js/risk-sync.js?v=4"></script>
+<script src="/static/js/risk-sync.js?v=5"></script>
 <script src="/static/js/risk-sync-log.js?v=2"></script>
 <script src="/static/js/workspace.js?v=18"></script>
 </body>

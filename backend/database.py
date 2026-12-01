@@ -156,6 +156,18 @@ def _json_value(value: Any) -> Any:
     return value
 
 
+def _risk_country_item(row: Any) -> dict[str, Any]:
+    """A risk-list row for the page: the stored columns plus where the data came from."""
+    item = {key: _json_safe(value) for key, value in row.items() if key != "metadata"}
+    metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+    sanctions = metadata.get("sanctions") if isinstance(metadata.get("sanctions"), dict) else {}
+    item["sanctions_programs"] = sanctions.get("programs") or {}
+    item["sanctions_checked_at"] = sanctions.get("checked_at")
+    item["list_source"] = metadata.get("sync_source_name")
+    item["last_seen"] = metadata.get("last_seen")
+    return item
+
+
 def _json_safe(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _json_safe(v) for k, v in value.items()}
@@ -1111,7 +1123,7 @@ class DatabaseStore:
                 rows = conn.execute(text(
                     f"SELECT country_id, country_name, country_code_numeric, iso_alpha2, iso_alpha3, "
                     f"risk_category, risk_level, fatf_status, action_required, sanctions_regime, "
-                    f"source_url, updated_at "
+                    f"source_url, updated_at, metadata "
                     f"FROM {table} WHERE {where} ORDER BY risk_category, country_name"),
                     params).mappings().all()
                 totals_rows = conn.execute(text(
@@ -1120,10 +1132,28 @@ class DatabaseStore:
         except SQLAlchemyError as exc:
             raise DatabaseUnavailable(f"Could not load risk countries ({type(exc).__name__}).") from exc
         return {
-            "items": [{key: _json_safe(value) for key, value in row.items()} for row in rows],
+            "items": [_risk_country_item(row) for row in rows],
             "total": len(rows),
             "totals": {row["risk_category"]: int(row["count"]) for row in totals_rows},
         }
+
+    def delete_risk_country(self, country_id: int) -> dict[str, Any] | None:
+        """Delete one country from the risk list. Returns the deleted row, or None if not found."""
+        table = self._qualified("risk_countries")
+        try:
+            with self.engine.begin() as conn:
+                row = conn.execute(text(
+                    f"DELETE FROM {table} WHERE country_id = :id "
+                    f"RETURNING country_id, country_name, iso_alpha2, risk_category, metadata"),
+                    {"id": int(country_id)}).mappings().first()
+        except SQLAlchemyError as exc:
+            raise DatabaseUnavailable(f"Could not delete the country ({type(exc).__name__}).") from exc
+        if row is None:
+            return None
+        metadata = row["metadata"] if isinstance(row["metadata"], dict) else {}
+        return {"country_id": row["country_id"], "country_name": row["country_name"],
+                "iso_alpha2": str(row["iso_alpha2"] or "").strip(), "risk_category": row["risk_category"],
+                "list_source": metadata.get("sync_source_name")}
 
     def list_bic_directory(self, query: str = "", country: str = "", branch_type: str = "", limit: int = 50, offset: int = 0) -> dict[str, Any]:
         """Return paginated BIC Directory records with filtering and KPI counts."""

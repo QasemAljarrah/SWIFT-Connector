@@ -36,7 +36,7 @@ from typing import Any, Callable
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import iso_countries
+from . import iso_countries, sanctions_programs
 
 logger = logging.getLogger("swift_connector.diagnostics")
 
@@ -75,6 +75,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "enabled": False,
     "frequency": "daily", "time": "06:00", "weekday": 0, "month_day": 1,
     "timeout_seconds": 30, "proxy": "", "verify_tls": True,
+    "sanctions_enabled": True,                  # fill each country's sanctions (UN, OFAC, EU, UK)
     "enabled_at": None,
     "sources": [
         {**DEFAULT_SOURCE, "id": "fatf-black", "name": "FATF - Call for action (HM Treasury notice)",
@@ -164,7 +165,7 @@ def clean_config(raw: dict[str, Any], stored: dict[str, Any] | None = None) -> d
     config = {**DEFAULT_CONFIG, **(stored or {})}
     raw = raw or {}
     was_enabled = bool(config.get("enabled"))
-    for key in ("enabled", "verify_tls"):
+    for key in ("enabled", "verify_tls", "sanctions_enabled"):
         if key in raw:
             config[key] = bool(raw[key])
     if "frequency" in raw:
@@ -586,14 +587,21 @@ def _dialect(content: str):
 # ---------------------------------------------------------------------------
 # The updater
 # ---------------------------------------------------------------------------
+def collect_programs(config: dict[str, Any]) -> dict[str, Any]:
+    """Sanctions programmes by authority, downloaded with the update's proxy and timeout."""
+    return sanctions_programs.collect(lambda url, accept: _http_get(url, config, accept=accept)[0])
+
+
 class RiskCountrySync:
     def __init__(self, settings: SyncSettings, database: Callable[[], Any],
                  on_change: Callable[[], None] | None = None,
-                 fetch: Callable[[str, dict[str, Any]], tuple[bytes, str]] = download):
+                 fetch: Callable[[str, dict[str, Any]], tuple[bytes, str]] = download,
+                 programs: Callable[[dict[str, Any]], dict[str, Any]] | None = None):
         self.settings = settings
         self._database = database
         self._on_change = on_change
         self._fetch = fetch
+        self._programs = programs or collect_programs
         self._tables_ready_for: int | None = None
         self._run_lock = threading.Lock()
         self._task: asyncio.Task | None = None
@@ -725,6 +733,33 @@ class RiskCountrySync:
             downloads.append(entry)
             self.progress["done"] += 1
 
+        # 1b. Sanctions programmes (UN, OFAC, EU, UK) for the countries' "Sanctions" line.
+        programs, sanctions_entry = None, None
+        if config.get("sanctions_enabled", True) and trigger != "import":
+            self.progress.update(source="Sanctions programmes", step="Checking UN, OFAC, EU and UK")
+            started = time.monotonic()
+            sanctions_entry = {"id": "sanctions", "name": "Sanctions programmes (UN, OFAC, EU, UK)",
+                               "url": ", ".join(dict.fromkeys(sanctions_programs.SOURCES.values())),
+                               "category": "Sanctions"}
+            try:
+                programs = self._programs(config)
+            except Exception as exc:              # the lists above are still applied
+                logger.exception("risk_sync_sanctions_failed")
+                programs = None
+                sanctions_entry.update(status="FAILED", error=f"{type(exc).__name__}: {exc}"[:400])
+            if programs is not None:
+                errors = programs.get("errors") or {}
+                read = [a for a in sanctions_programs.AUTHORITIES if a in (programs.get("programs") or {})]
+                if not read:
+                    sanctions_entry.update(status="FAILED", error="; ".join(f"{a}: {e}" for a, e in errors.items())[:400])
+                    programs = None
+                else:
+                    sanctions_entry.update(status="OK", authorities=read)
+                    if errors:
+                        sanctions_entry["warning"] = ("Not read this time (kept as before): "
+                                                      + "; ".join(f"{a}: {e}" for a, e in errors.items()))[:400]
+            sanctions_entry["elapsed_ms"] = int((time.monotonic() - started) * 1000)
+
         # 2. Apply the changes in one transaction.
         self.progress.update(source=None, step="Saving changes")
         changes: list[dict[str, Any]] = []
@@ -747,6 +782,11 @@ class RiskCountrySync:
                                                 (sync_urls, sync_categories), claimed, changes, removals)
                     entry.update(counts)
                 self._remove(conn, risk, removals, claimed, downloads, sources, changes)
+                if sanctions_entry is not None:
+                    if programs is not None:
+                        sanctions_entry["updated"] = self._apply_sanctions(conn, risk, rows, programs,
+                                                                           sanctions_entry["name"], changes)
+                    downloads.append(sanctions_entry)
                 totals = {key: sum(int(e.get(key) or 0) for e in downloads)
                           for key in ("found", "added", "updated", "reactivated", "removed", "unchanged", "skipped")}
                 failed = [e for e in downloads if e["status"] != "OK"]
@@ -794,6 +834,45 @@ class RiskCountrySync:
         return {"run_id": run_id, "dry_run": dry_run, "status": status, "error": error, **totals,
                 "sources": [{k: v for k, v in e.items() if k != "countries"} for e in downloads],
                 "changes": changes}
+
+    def _apply_sanctions(self, conn, risk: str, rows: dict[str, dict[str, Any]], programs: dict[str, Any],
+                         source_name: str, changes: list[dict[str, Any]]) -> int:
+        """Fill "Sanctions" (e.g. "UN, OFAC, EU, UK") for every active country on the list.
+
+        The programme names per authority are kept in metadata.sanctions. A country with no
+        official programme keeps a value typed by hand; an authority that could not be read
+        this time keeps what it had.
+        """
+        updated = 0
+        for iso2, row in rows.items():
+            if not row.get("is_active"):
+                continue
+            metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+            previous = metadata.get("sanctions") if isinstance(metadata.get("sanctions"), dict) else {}
+            regimes = sanctions_programs.merged_regimes(iso2, programs, previous.get("programs"))
+            value = sanctions_programs.regime_text(regimes)
+            if value is None and not previous:
+                continue                          # nothing official; leave any text typed by hand
+            info = {"sanctions": {"programs": regimes, "checked_at": programs.get("checked_at"),
+                                  "sources": {a: sanctions_programs.SOURCES[a] for a in regimes}}}
+            before = row.get("sanctions_regime") or None
+            if before != value:
+                conn.execute(text(
+                    f"UPDATE {risk} SET sanctions_regime = :value, metadata = COALESCE(metadata, '{{}}'::jsonb) "
+                    f"|| CAST(:meta AS jsonb) WHERE country_id = :id"),
+                    {"value": value, "meta": json.dumps(info, ensure_ascii=False), "id": row["country_id"]})
+                changes.append({"source": source_name, "iso2": iso2, "country": str(row["country_name"]),
+                                "action": "UPDATED",
+                                "details": {"before": {"sanctions_regime": before},
+                                            "after": {"sanctions_regime": value}, "programs": regimes}})
+                updated += 1
+            else:
+                conn.execute(text(
+                    f"UPDATE {risk} SET metadata = COALESCE(metadata, '{{}}'::jsonb) || CAST(:meta AS jsonb) "
+                    f"WHERE country_id = :id"), {"meta": json.dumps(info, ensure_ascii=False), "id": row["country_id"]})
+            row["sanctions_regime"] = value
+            row["metadata"] = {**metadata, **info}
+        return updated
 
     def _apply_source(self, conn, risk: str, rows: dict[str, dict[str, Any]], source: dict[str, Any],
                       found: list[str], sync_ids: set[str], adopt: tuple[set[str], set[str]], claimed: dict[str, str],

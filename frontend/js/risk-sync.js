@@ -28,6 +28,9 @@
       if (input && input.tagName !== 'SELECT') input.value = source[key] ?? '';
     });
     CHECKS.forEach(key => { node.querySelector(`[data-f="${key}"]`).checked = !!source[key]; });
+    updateSummary(node);
+    node.addEventListener('input', () => updateSummary(node));
+    node.addEventListener('change', () => updateSummary(node));
     const replaced = node.querySelector('[data-replaced]');
     if (source.replaced_url) {
       replaced.hidden = false;
@@ -46,6 +49,19 @@
       if (field) { field.id = field.id || `rs-f-${Math.random().toString(36).slice(2, 9)}-${index}`; label.htmlFor = field.id; }
     });
     return node;
+  }
+
+  // One line instead of the whole form: category · level · where the list comes from.
+  function updateSummary(node) {
+    const value = key => node.querySelector(`[data-f="${key}"]`)?.value.trim() || '';
+    let where = value('url');
+    try { where = new URL(where).hostname.replace(/^www\./, ''); } catch (_) { /* a file path */ }
+    const heading = value('list_heading');
+    node.querySelector('[data-summary]').innerHTML = [
+      `<span class="ds-status ds-status--${value('category') === 'Black List' ? 'danger' : 'warning'}">${RS.esc(value('category'))}</span>`,
+      `<span class="ds-status ds-status--neutral">${RS.esc(value('risk_level'))}</span>`,
+      `<span class="muted">${RS.esc(where)}${heading ? ` · “${RS.esc(heading)}”` : ''}</span>`,
+    ].join(' ');
   }
 
   function readSource(node) {
@@ -82,6 +98,7 @@
     $('rs-timeout').value = data.timeout_seconds ?? 30;
     $('rs-proxy').value = data.proxy || '';
     $('rs-verify').checked = data.verify_tls !== false;
+    $('rs-sanctions').checked = data.sanctions_enabled !== false;
     showSources(data.sources || []);
     syncSchedule();
     fillImportSources(data.sources || []);
@@ -107,6 +124,7 @@
       timeout_seconds: Number($('rs-timeout').value),
       proxy: $('rs-proxy').value.trim(),
       verify_tls: $('rs-verify').checked,
+      sanctions_enabled: $('rs-sanctions').checked,
       sources: [...$('rs-sources').querySelectorAll('[data-source]')].map(readSource),
     };
   }
@@ -285,6 +303,7 @@
       } else if (action === 'by-hand') {
         // Pick this source in "Load a list by hand" and go there.
         if (card.dataset.id) $('rs-imp-source').value = card.dataset.id;
+        $('rs-imp').closest('details').open = true;
         $('rs-imp').scrollIntoView({ behavior: 'smooth', block: 'start' });
         setTimeout(() => $('rs-imp-text').focus({ preventScroll: true }), 400);
         setMsg('rs-imp', 'Open the page in your browser, copy the list of countries and paste it here (or upload the saved page), then Preview changes.');
