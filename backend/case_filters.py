@@ -122,8 +122,7 @@ def clean_table_prefs(raw: Any) -> dict[str, Any]:
             "page_size": size if size in PAGE_SIZES else PAGE_SIZES[0]}
 
 
-DEFAULT_FIELDS = ["screened_name", "reference", "matched_name", "sender_bic", "receiver_bic", "currency",
-                  "amount_min", "date_from", "date_to"]
+DEFAULT_FIELDS = ["reference", "message_family", "date_from", "date_to"]
 MAX_TEXT = 100
 
 

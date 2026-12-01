@@ -10,7 +10,7 @@
   const slot = document.getElementById('cx-filter-slot');
   if (!slot) return;
   const RESERVED = new Set(['q', 'case', 'filter', 'status', 'limit', 'offset', 'duplicates', 'waiting']);
-  const QUICK = new Set(['message_family']);   // shown as the Format control, not as a field
+  const QUICK = new Set();   // fields shown as quick controls instead of in the grid (none now)
 
   // Values from the address are applied before the first search runs.
   const fromUrl = {};
@@ -76,7 +76,7 @@
     let input;
     if (field.kind === 'choice') {
       input = h('select', 'form-select form-select-sm');
-      input.add(new Option('Any', ''));
+      input.add(new Option(field.id === 'message_family' ? 'MT and MX' : 'Any', ''));
       for (const option of field.options || []) input.add(new Option(option.label, option.value));
     } else {
       input = h('input', `form-control form-control-sm${field.kind === 'bic' ? ' cx-mono' : ''}`);
@@ -149,29 +149,6 @@
 
   function quickControls() {
     const row = h('div', 'cx-quick');
-    // Format: All / MT / MX
-    const format = byId('message_family');
-    if (format) {
-      const group = h('div', 'cx-seg');
-      group.setAttribute('role', 'radiogroup');
-      group.setAttribute('aria-label', 'Message format');
-      group.append(h('span', 'cx-seg-label', 'Format'));
-      for (const [value, label] of [['', 'All'], ['MT', 'MT'], ['MX', 'MX']]) {
-        const button = h('button', 'cx-seg-btn', label);
-        button.type = 'button';
-        button.setAttribute('role', 'radio');
-        const on = (state.filters.message_family || '') === value;
-        button.setAttribute('aria-checked', String(on));
-        button.title = value ? (format.options || []).find(o => o.value === value)?.label || value : 'MT and MX';
-        button.addEventListener('click', () => {
-          setValue('message_family', value);
-          group.querySelectorAll('.cx-seg-btn').forEach(b => b.setAttribute('aria-checked', String(b === button)));
-          apply(0);
-        });
-        group.append(button);
-      }
-      row.append(group);
-    }
     // Waiting for action only
     const waiting = h('label', 'cx-switch');
     const box = h('input', 'form-check-input');

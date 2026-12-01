@@ -661,3 +661,17 @@
 .cx-case-alerts-head .cr-subhead { margin: 0; }
 .cx-table .cx-case-row.is-open > td { background: var(--ds-primary-soft); }
 .cx-alert-table td.cx-alert-screened { color: var(--ds-text-secondary); }
+
+/* ── Filters: small, friendly fields that keep their size (no stretching) ── */
+.cx-fgroups { gap: var(--ds-space-3) var(--ds-space-6); align-items: flex-start; }
+.cx-fgroups .cx-fgroup { flex: 0 0 auto; min-width: 0; }
+.cx-fgroups .cx-filtergrid { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-3); }
+.cx-fgroups .cx-fctl { inline-size: 168px; gap: 2px; }
+.cx-fgroups .cx-fctl-label { font-size: var(--ds-fs-xs); font-weight: var(--ds-fw-medium); color: var(--ds-text-secondary); }
+.cx-fgroups .cx-fctl .form-control, .cx-fgroups .cx-fctl .form-select {
+  min-height: 32px; height: 32px; padding-block: 4px; font-size: var(--ds-fs-sm); border-radius: var(--ds-radius-md); background-color: var(--ds-surface); }
+.cx-fgroups .cx-fctl.has-value .form-control, .cx-fgroups .cx-fctl.has-value .form-select { border-color: var(--ds-primary); box-shadow: 0 0 0 1px var(--ds-primary-soft); }
+.cx-fgroups .cx-fctl-remove { opacity: 0; transition: opacity .15s; }
+.cx-fgroups .cx-fctl:hover .cx-fctl-remove, .cx-fgroups .cx-fctl:focus-within .cx-fctl-remove { opacity: 1; }
+@media (hover: none) { .cx-fgroups .cx-fctl-remove { opacity: 1; } }
+@media (max-width: 575.98px) { .cx-fgroups .cx-fctl { inline-size: 100%; } .cx-fgroups .cx-fgroup { flex: 1 1 100%; } }
