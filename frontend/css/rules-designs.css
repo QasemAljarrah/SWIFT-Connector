@@ -327,5 +327,4 @@
   #panel-rules[data-design="table"] .cc-fieldpick label { grid-template-columns: 40px 84px minmax(0, 1fr); padding-inline: 12px; }
   #panel-rules[data-design="table"] .cc-fieldpick { margin-inline: 12px; }
 }
-#panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked):nth-child(even of label) { background: color-mix(in srgb, var(--rc-on) 70%, var(--rt-zebra)); }
 #panel-rules[data-design="table"] .cc-fieldpick label:has(input:checked):nth-child(even of label) { background: color-mix(in srgb, var(--blue) 12%, var(--surface)); }
