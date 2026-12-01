@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SWIFT Configuration - SWIFT Screening Connector</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/style.css?v=10" rel="stylesheet">
+  <link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">
+  <link href="/static/css/settings.css?v=24" rel="stylesheet">
+  <link href="/static/css/rules-designs.css?v=7" rel="stylesheet">
+  <script>
+    (function(){
+      const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-bs-theme', t);
+      if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
+        document.documentElement.classList.add('sidebar-collapsed');
+        document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="sidebar-show-btn" id="sidebar-show-btn" type="button" aria-label="Show sidebar" title="Show sidebar">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+</button>
+<nav class="navbar"><div class="container">
+  <div class="sidebar-brand-wrapper">
+    <a class="navbar-brand fw-semibold" href="/configuration"><span class="brand-mark small-mark">S</span> SWIFT Screening Connector</a>
+    <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <div class="sidebar-section-heading">OPERATIONS</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
+      Control Center
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      SWIFT Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><circle cx="19" cy="11" r="2"/><path d="m22 14-1.5-1.5"/></svg>
+      Screening
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/mt-screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Message Screening
+    </a>
+
+    <div class="sidebar-section-heading">INTELLIGENCE & DATA</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/high-risk">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      High Risk Countries
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/bic-directory">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="8" y1="14" x2="8" y2="17"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="16" y1="14" x2="16" y2="17"/></svg>
+      BIC Directory
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/database">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+      Database Records
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/case-result">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
+      Case Result
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/reports">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      Reports
+    </a>
+
+    <div class="sidebar-section-heading">SYSTEM</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/system-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      System Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/oracle-export">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg>
+      Oracle Export
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/api/diagnostics/download" download>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      Download Log
+    </a>
+    <button type="button" class="btn btn-outline-secondary btn-sm sidebar-logout-btn" id="logout" data-logout>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Log Out
+    </button>
+  </div>
+  <div class="sidebar-theme-toggle">
+    <div class="theme-header-line">
+      <span class="theme-label">Theme Mode</span>
+      <span class="status-indicator-badge" title="Connector operational"><span class="status-pulse-dot"></span><span>Live</span></span>
+    </div>
+    <div class="theme-switch-pills" role="radiogroup" aria-label="Theme Mode">
+      <button type="button" class="theme-pill-btn active" data-theme-btn="light" role="radio" aria-checked="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        Light
+      </button>
+      <button type="button" class="theme-pill-btn" data-theme-btn="dark" role="radio" aria-checked="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        Dark
+      </button>
+    </div>
+  </div>
+</div></nav>
+
+<main class="container dashboard-shell cc-shell">
+  <header class="cc-hero">
+    <div>
+      <p class="eyebrow">SWIFT Configuration</p>
+      <h1>SWIFT message configuration</h1>
+    </div>
+  </header>
+
+  <div id="swift-warnings" class="cc-warnings"></div>
+
+  <!-- Tab bar (sticky) -->
+  <div class="cc-tabbar">
+    <div class="cc-tabs" role="tablist" aria-label="SWIFT configuration areas">
+      <button type="button" role="tab" class="cc-tab" id="tab-rules" data-tab="rules" aria-controls="panel-rules">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg></span>
+        <span class="cc-tab-text"><strong>SWIFT Message Configuration</strong><small>MT &amp; MX screening rules</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+      <button type="button" role="tab" class="cc-tab" id="tab-duplicates" data-tab="duplicates" aria-controls="panel-duplicates">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/></svg></span>
+        <span class="cc-tab-text"><strong>Duplicate Detection</strong><small>Signals · look-back · policy</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="cc-panels">
+
+      <!-- SWIFT Message Configuration -->
+      <section id="panel-rules" class="cc-section cc-panel info-card" data-section="rules" role="tabpanel" aria-labelledby="tab-rules" tabindex="-1" hidden>
+        <header class="cc-section-head">
+          <div>
+            <p class="cc-section-num">SWIFT Message Configuration</p>
+            <h2>Which messages and fields are screened</h2>
+          </div>
+          <div class="cc-rules-head-tools">
+            <label class="cc-design-pick" for="rules-design">
+              <span>Design</span>
+              <select id="rules-design" class="form-select form-select-sm">
+                <option value="classic">Classic · side list</option>
+                <option value="ledger">Ledger · compact register</option>
+                <option value="split">Split register · two columns</option>
+              </select>
+            </label>
+            <span class="cc-chip" id="rules-chip">Loading…</span>
+          </div>
+        </header>
+
+        <div class="cc-screened" id="screened-strip" aria-label="Messages screened now"></div>
+
+        <div class="cc-rules-top">
+          <div class="cc-segment" role="tablist" aria-label="Message family">
+            <button type="button" role="tab" data-family="MT" aria-selected="true">
+              <strong>MT</strong><span>SWIFT FIN</span><em data-family-count="MT">0</em>
+            </button>
+            <button type="button" role="tab" data-family="MX" aria-selected="false">
+              <strong>MX</strong><span>ISO 20022</span><em data-family-count="MX">0</em>
+            </button>
+          </div>
+          <div class="cc-score">
+            <label for="score-range">Minimum match score</label>
+            <input type="range" class="form-range" id="score-range" min="0" max="100" step="1">
+            <div class="input-group input-group-sm cc-score-input">
+              <input type="number" class="form-control" id="score-input" min="0" max="100" step="1" aria-label="Minimum match score">
+              <span class="input-group-text">%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cc-rules">
+          <div class="cc-types">
+            <label class="cc-types-label" for="type-category">Message category</label>
+            <select id="type-category" class="form-select form-select-sm" aria-label="Message category"></select>
+            <div class="cc-type-search">
+              <input id="type-search" class="form-control form-control-sm" type="search" placeholder="Search, e.g. 103 or customer transfer" aria-label="Search message types" autocomplete="off">
+              <button type="button" class="cc-type-search-clear" id="type-search-clear" aria-label="Clear the search" hidden>&times;</button>
+            </div>
+            <p class="cc-type-hint" id="type-hint" aria-live="polite"></p>
+            <div id="type-list" class="cc-type-list" role="listbox" aria-label="Message types"></div>
+          </div>
+
+          <div class="cc-editor" id="type-editor">
+            <div class="cc-editor-empty" id="editor-empty">Pick a category, then choose a message type on the left.</div>
+            <div id="editor-body" hidden>
+              <div class="cc-editor-head">
+                <div>
+                  <span class="cc-family-pill" id="editor-family">MT</span>
+                  <h3 id="editor-title">MT103</h3>
+                  <p class="muted small mb-0" id="editor-subtitle"></p>
+                </div>
+                <div class="form-check form-switch cc-switch-lg">
+                  <input class="form-check-input" type="checkbox" role="switch" id="editor-enabled">
+                  <label class="form-check-label" for="editor-enabled" id="editor-enabled-label">Screen this message</label>
+                </div>
+              </div>
+
+              <div class="cc-off-banner" id="editor-off" hidden>
+                <span id="editor-off-text">This message is not screened.</span>
+                <button type="button" class="btn btn-sm btn-primary" id="editor-turn-on">Turn on</button>
+              </div>
+
+              <div class="cc-pick-head">
+                <h4>Fields to screen</h4>
+                <span class="cc-pick-count" id="pick-count"></span>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="pick-names" title="All party and bank name fields">Recommended</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="pick-all">Select all</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="pick-none">Clear</button>
+              </div>
+              <div class="cc-fieldpick" id="field-rows"></div>
+
+              <details class="cc-more">
+                <summary>Extra checks</summary>
+                <div class="cc-option-grid">
+                  <label class="cc-option">
+                    <input class="form-check-input" type="checkbox" id="editor-bic">
+                    <span><strong id="editor-bic-title">Screen bank names from BICs</strong><small id="editor-bic-help"></small></span>
+                  </label>
+                  <label class="cc-option">
+                    <input class="form-check-input" type="checkbox" id="editor-country">
+                    <span><strong>Screen the bank country</strong><small id="editor-country-help"></small></span>
+                  </label>
+                  <div class="cc-option cc-option-score">
+                    <input class="form-check-input" type="checkbox" id="editor-score-custom">
+                    <span><strong>Own match score for this message</strong><small id="editor-score-help">Uses the global score.</small></span>
+                    <div class="input-group input-group-sm"><input type="number" class="form-control" id="editor-score" min="0" max="100" disabled aria-label="Score for this type"><span class="input-group-text">%</span></div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <footer class="cc-section-foot">
+          <span class="cc-msg" id="rules-msg" role="status"></span>
+          <span class="small muted me-auto" id="rules-summary"></span>
+          <button type="button" class="btn btn-primary" id="rules-save">Save message configuration</button>
+        </footer>
+      </section>
+
+      <!-- Duplicate Detection -->
+      <section id="panel-duplicates" class="cc-section cc-panel info-card" data-section="duplicates" role="tabpanel" aria-labelledby="tab-duplicates" tabindex="-1" hidden>
+        <header class="cc-section-head">
+          <div>
+            <p class="cc-section-num">Duplicate Detection</p>
+            <h2>Duplicate payment detection</h2>
+          </div>
+        </header>
+        <div class="cc-toggle-grid" id="dup-toggles"></div>
+        <div class="row g-3 mt-1">
+          <div class="col-md-4">
+            <label class="form-label" for="dup-window">Look-back window (days)</label>
+            <input id="dup-window" class="form-control" type="number" min="1" max="365">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label" for="dup-policy">When a duplicate is found</label>
+            <select id="dup-policy" class="form-select">
+              <option value="FLAG_AND_WARN">Flag and warn: continue, but mark the message</option>
+              <option value="HOLD">Hold: stop the message for review</option>
+              <option value="LOG_ONLY">Log only: record it silently</option>
+            </select>
+          </div>
+        </div>
+        <footer class="cc-section-foot">
+          <span class="cc-msg" id="duplicates-msg" role="status"></span>
+          <button type="button" class="btn btn-primary" id="dup-save">Save duplicate detection</button>
+        </footer>
+      </section>
+
+  </div>
+
+  <div class="cc-savebar" id="cc-savebar" hidden>
+    <span><strong id="savebar-count">0</strong> section(s) have unsaved changes: <span id="savebar-names"></span></span>
+    <button type="button" class="btn btn-primary btn-sm" id="save-all">Save all</button>
+  </div>
+</main>
+<script src="/static/js/cc-core.js?v=11"></script>
+<script src="/static/js/swift-config.js?v=20"></script>
+<script src="/static/js/workspace.js?v=16"></script>
+</body>
+</html>

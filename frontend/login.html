@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - SWIFT Screening Connector</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/theme.css?v=1" rel="stylesheet">
+  <link href="/static/css/auth.css?v=4" rel="stylesheet">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('swift_theme'); } catch (e) {}
+      t = t || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-bs-theme', t);
+    })();
+  </script>
+</head>
+<body class="auth-page">
+  <aside class="auth-brand" aria-hidden="true">
+    <div class="auth-logo"><span class="brand-mark">S</span> SWIFT Screening Connector</div>
+    <div class="auth-pitch">
+      <h2>Sanctions screening for every SWIFT message.</h2>
+      <p>Screen MT and MX traffic, review held cases and route cleared payments, all from one console.</p>
+      <ul class="auth-points">
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span><strong>Role-based access</strong>Administrators decide exactly which pages each user can open.</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span><strong>Protected sign-in</strong>Accounts lock automatically after repeated failed attempts.</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span><strong>Audited activity</strong>Every sign-in and account change is recorded.</span>
+        </li>
+      </ul>
+    </div>
+    <div class="auth-foot">Authorised personnel only. Activity is monitored and logged.</div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-theme" role="radiogroup" aria-label="Theme">
+      <button type="button" data-theme-btn="light" role="radio" aria-label="Light theme">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        Light
+      </button>
+      <button type="button" data-theme-btn="dark" role="radio" aria-label="Dark theme">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        Dark
+      </button>
+    </div>
+
+    <div class="auth-card">
+      <!-- Sign-in form -->
+      <section id="signin-view">
+        <h1>Sign in</h1>
+        <p class="lead-text">Use the account your administrator created for you.</p>
+
+        <div class="alert alert-warning d-none" id="degraded" role="status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <span id="degraded-text"></span>
+        </div>
+        <div class="alert alert-danger d-none" id="login-error" role="alert">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+          <span id="login-error-text"></span>
+        </div>
+        <div class="alert alert-success d-none" id="login-info" role="status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+          <span id="login-info-text"></span>
+        </div>
+
+        <form id="login-form" novalidate>
+          <div class="mb-3">
+            <label class="form-label" for="username">Username</label>
+            <input class="form-control" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Password</label>
+            <div class="auth-field">
+              <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+              <button class="auth-reveal" type="button" id="toggle-password" aria-label="Show password" aria-pressed="false">
+                <svg id="eye-open" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg id="eye-closed" class="d-none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+              </button>
+            </div>
+            <div class="auth-hint d-none" id="caps-hint">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 4 8 8h-5v8H9v-8H4z"/></svg>
+              Caps Lock is on
+            </div>
+          </div>
+          <button class="btn btn-primary auth-submit" type="submit" id="login-submit">
+            <span id="login-submit-text">Sign in</span>
+          </button>
+        </form>
+        <div class="auth-meta">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          Forgot your password? Ask an administrator to reset it.
+        </div>
+      </section>
+
+      <!-- Signed in, but no pages assigned -->
+      <section id="noaccess-view" class="d-none">
+        <h1>No pages assigned</h1>
+        <p class="lead-text">You are signed in as <strong id="noaccess-user"></strong>, but your account does not have permission to open any page yet. Ask an administrator to grant you access.</p>
+        <button class="btn btn-outline-secondary auth-submit" type="button" id="noaccess-signout">Sign out</button>
+      </section>
+    </div>
+  </main>
+  <script src="/static/js/login.js?v=3"></script>
+</body>
+</html>

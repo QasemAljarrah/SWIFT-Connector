@@ -1,0 +1,260 @@
+<title>SWIFT Message Life Cycle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column; a full-width flow figure, then two reference tables. */
+:root {
+  --bg: #f6f7fa; --surface: #ffffff; --fg: #18202e; --muted: #5a6476; --line: #9aa3b4; --rule: #dde1e9;
+  --out: #3d4fc4; --out-soft: #eceefc;      /* I: outgoing, Core to SWIFT */
+  --in: #0d7a70;  --in-soft: #e3f4f1;       /* O: incoming, SWIFT to Core */
+  --hold: #a86200; --hold-soft: #fff3df;
+  --bad: #b3261e;  --bad-soft: #fde9e7;
+  --ok: #2f7a3a;   --ok-soft: #e7f4e9;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151d; --surface: #181e29; --fg: #e6e9f0; --muted: #9aa3b4; --line: #6b7587; --rule: #2a3242;
+  --out: #8f9cff; --out-soft: #1f2545; --in: #4fd1c0; --in-soft: #12302d;
+  --hold: #f0a83a; --hold-soft: #33260f; --bad: #ff8a80; --bad-soft: #3a1a18; --ok: #7fd18b; --ok-soft: #16301b;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11151d; --surface: #181e29; --fg: #e6e9f0; --muted: #9aa3b4; --line: #6b7587; --rule: #2a3242;
+  --out: #8f9cff; --out-soft: #1f2545; --in: #4fd1c0; --in-soft: #12302d;
+  --hold: #f0a83a; --hold-soft: #33260f; --bad: #ff8a80; --bad-soft: #3a1a18; --ok: #7fd18b; --ok-soft: #16301b;
+  color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 36px; }
+header { display: grid; gap: 10px; max-width: 70ch; }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0; font-weight: 700; text-wrap: balance; letter-spacing: -.01em; }
+h2 { font-size: 19px; margin: 0; font-weight: 600; text-wrap: balance; }
+p { margin: 0; }
+.lede { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 13px/1 var(--mono); padding: 7px 10px; border-radius: 6px; border: 1px solid; }
+.chip.i { color: var(--out); border-color: var(--out); background: var(--out-soft); }
+.chip.o { color: var(--in); border-color: var(--in); background: var(--in-soft); }
+
+figure { margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+.scroll { overflow-x: auto; padding: 20px 16px 8px; }
+svg.flow { display: block; width: 100%; min-width: 760px; height: auto; }
+figcaption { border-top: 1px solid var(--rule); padding: 14px 20px; color: var(--muted); font-size: 14px; }
+
+/* SVG roles */
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.box.i { fill: var(--out-soft); stroke: var(--out); stroke-width: 1.6; }
+.box.o { fill: var(--in-soft); stroke: var(--in); stroke-width: 1.6; }
+.box.hold { fill: var(--hold-soft); stroke: var(--hold); stroke-width: 1.8; }
+.box.bad { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 1.4; }
+.box.ok { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.4; }
+.box.dash { fill: none; stroke-dasharray: 5 4; }
+.t { fill: var(--fg); font: 600 15px var(--sans); text-anchor: middle; }
+.s { fill: var(--muted); font: 400 12.5px var(--sans); text-anchor: middle; }
+.m { fill: var(--fg); font: 600 13.5px var(--mono); text-anchor: middle; }
+.m.sm { font-size: 11.5px; }
+.lab { fill: var(--muted); font: 500 12px var(--mono); }
+.tag { font: 600 11.5px var(--mono); letter-spacing: .08em; }
+.tag.i { fill: var(--out); } .tag.o { fill: var(--in); }
+.ln { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.ln.i { stroke: var(--out); } .ln.o { stroke: var(--in); }
+.ln.dash { stroke-dasharray: 5 4; }
+.ah { fill: var(--line); } .ah.i { fill: var(--out); } .ah.o { fill: var(--in); }
+.dia { fill: var(--surface); stroke: var(--fg); stroke-width: 1.4; }
+
+section { display: grid; gap: 14px; }
+.tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 28px; }
+.tables > section { min-width: 0; }
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 600 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+td code, .code { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.num { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; width: 1%; }
+.ci { color: var(--out); font-weight: 600; } .co { color: var(--in); font-weight: 600; }
+.note { color: var(--muted); font-size: 14px; max-width: 75ch; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">SWIFT Screening Connector · Secure Transfer Gateway</span>
+    <h1>Message life cycle, inbound and outbound</h1>
+    <p class="lede">Both directions go through the same screening. The direction only decides where a file starts and which cleared folder it ends in. Nothing on hold reaches its destination until a decision is made.</p>
+    <div class="chips">
+      <span class="chip i">I · outgoing · Core → SWIFT · {2:I…}</span>
+      <span class="chip o">O · incoming · SWIFT → Core · {2:O…}</span>
+    </div>
+  </header>
+
+  <figure>
+    <div class="scroll">
+      <svg class="flow" viewBox="0 0 1000 980" role="img" aria-label="Flow of a SWIFT message file: picked up from 1_CORE_TO_SWIFT for I messages or 2_SWIFT_TO_CORE for O messages, checked for duplicates, names and countries, then routed to a cleared folder by direction, held in 4_ON_HOLD for BankBI to release or block, or moved to 6_ERRORS.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah i" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah o" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <!-- 1. Sources -->
+        <text class="tag i" x="40" y="24">I · OUTGOING</text>
+        <rect class="box i" x="40" y="34" width="420" height="90" rx="8"/>
+        <text class="m" x="250" y="66">1_CORE_TO_SWIFT</text>
+        <text class="s" x="250" y="88">core banking sends a payment out</text>
+        <text class="s" x="250" y="107">block 2 starts {2:I…}</text>
+
+        <text class="tag o" x="540" y="24">O · INCOMING</text>
+        <rect class="box o" x="540" y="34" width="420" height="90" rx="8"/>
+        <text class="m" x="750" y="66">2_SWIFT_TO_CORE</text>
+        <text class="s" x="750" y="88">the SWIFT network delivers a payment in</text>
+        <text class="s" x="750" y="107">block 2 starts {2:O…}</text>
+
+        <polyline class="ln i" points="250,124 250,150 420,150 420,176" marker-end="url(#ai)"/>
+        <polyline class="ln o" points="750,124 750,150 580,150 580,176" marker-end="url(#ao)"/>
+        <text class="lab" x="262" y="144">polled</text>
+        <text class="lab" x="738" y="144" text-anchor="end">polled</text>
+
+        <!-- 2. Read -->
+        <rect class="box" x="300" y="178" width="400" height="76" rx="8"/>
+        <text class="t" x="500" y="208">Gateway picks up the file</text>
+        <text class="s" x="500" y="230">detects MT or MX type and reads I / O from block 2</text>
+
+        <line class="ln" x1="500" y1="254" x2="500" y2="278"/>
+        <polyline class="ln" points="180,278 820,278"/>
+        <line class="ln" x1="180" y1="278" x2="180" y2="300" marker-end="url(#a)"/>
+        <line class="ln" x1="500" y1="278" x2="500" y2="300" marker-end="url(#a)"/>
+        <line class="ln" x1="820" y1="278" x2="820" y2="300" marker-end="url(#a)"/>
+
+        <!-- 3. Checks -->
+        <rect class="box" x="40" y="302" width="280" height="88" rx="8"/>
+        <text class="t" x="180" y="332">Duplicate check</text>
+        <text class="s" x="180" y="354">compares with earlier messages</text>
+        <text class="s" x="180" y="372">using the duplicate rules</text>
+
+        <rect class="box" x="360" y="302" width="280" height="88" rx="8"/>
+        <text class="t" x="500" y="332">Name screening</text>
+        <text class="s" x="500" y="354">each configured field goes to the</text>
+        <text class="s" x="500" y="372">matcher with a minimum score</text>
+
+        <rect class="box" x="680" y="302" width="280" height="88" rx="8"/>
+        <text class="t" x="820" y="332">Country detection</text>
+        <text class="s" x="820" y="354">BIC, IBAN, country names and</text>
+        <text class="s" x="820" y="372">currency against the risk list</text>
+
+        <polyline class="ln" points="180,390 180,414 820,414 820,390"/>
+        <line class="ln" x1="500" y1="390" x2="500" y2="414"/>
+        <line class="ln" x1="500" y1="414" x2="500" y2="438" marker-end="url(#a)"/>
+
+        <!-- 4. Decision -->
+        <polygon class="dia" points="500,440 630,486 500,532 370,486"/>
+        <text class="t" x="500" y="491">Overall result</text>
+
+        <polyline class="ln" points="370,486 180,486 180,578" marker-end="url(#a)"/>
+        <text class="lab" x="275" y="478" text-anchor="middle">clear</text>
+        <line class="ln" x1="500" y1="532" x2="500" y2="578" marker-end="url(#a)"/>
+        <text class="lab" x="510" y="560">hit or hold rule</text>
+        <polyline class="ln" points="630,486 820,486 820,578" marker-end="url(#a)"/>
+        <text class="lab" x="725" y="478" text-anchor="middle">error</text>
+
+        <!-- 5. Outcomes -->
+        <rect class="box ok" x="40" y="580" width="280" height="80" rx="8"/>
+        <text class="t" x="180" y="612">Clear</text>
+        <text class="s" x="180" y="634">routed by direction</text>
+
+        <rect class="box hold" x="360" y="580" width="280" height="80" rx="8"/>
+        <text class="t" x="500" y="610">On hold</text>
+        <text class="m" x="500" y="634">4_ON_HOLD</text>
+
+        <rect class="box bad" x="680" y="580" width="280" height="80" rx="8"/>
+        <text class="t" x="820" y="610">Error</text>
+        <text class="m" x="820" y="634">6_ERRORS</text>
+        <text class="s" x="820" y="652" style="font-size:11.5px">unknown type or screening failed</text>
+
+        <!-- 6a. Clear by direction -->
+        <polyline class="ln" points="180,660 180,684"/>
+        <polyline class="ln i" points="180,684 107,684 107,714" marker-end="url(#ai)"/>
+        <polyline class="ln o" points="180,684 253,684 253,714" marker-end="url(#ao)"/>
+        <text class="tag i" x="99" y="704" text-anchor="end">I</text>
+        <text class="tag o" x="261" y="704">O</text>
+
+        <rect class="box i" x="40" y="716" width="134" height="84" rx="8"/>
+        <text class="m sm" x="107" y="746">3_CLEARED_</text>
+        <text class="m sm" x="107" y="762">TO_SWIFT</text>
+        <text class="s" x="107" y="784" style="font-size:11.5px">out to SWIFT</text>
+
+        <rect class="box o" x="186" y="716" width="134" height="84" rx="8"/>
+        <text class="m sm" x="253" y="746">3_CLEARED_</text>
+        <text class="m sm" x="253" y="762">TO_CORE</text>
+        <text class="s" x="253" y="784" style="font-size:11.5px">into core banking</text>
+
+        <!-- 6b. Hold decision -->
+        <line class="ln" x1="500" y1="660" x2="500" y2="714" marker-end="url(#a)"/>
+        <rect class="box" x="360" y="716" width="280" height="84" rx="8"/>
+        <text class="t" x="500" y="754">BankBI decides</text>
+        <!--<text class="s" x="500" y="765">sent to Oracle BI_DWH at once</text>-->
+        <text class="s" x="500" y="773">FINAL_STATUS releases or blocks</text>
+
+        <polyline class="ln" points="500,800 500,824 820,824"/>
+        <line class="ln" x1="500" y1="824" x2="500" y2="876" marker-end="url(#a)"/>
+        <line class="ln" x1="820" y1="824" x2="820" y2="876" marker-end="url(#a)"/>
+        <text class="lab" x="510" y="854">release</text>
+        <text class="lab" x="830" y="854">block</text>
+
+        <!-- 7. Final -->
+        <rect class="box ok" x="360" y="878" width="280" height="84" rx="8"/>
+        <text class="t" x="500" y="908">Released</text>
+        <text class="s" x="500" y="930">to its cleared folder, same rule</text>
+        <text class="s" x="500" y="947">as a clear message: I → SWIFT, O → Core</text>
+
+        <rect class="box bad" x="680" y="878" width="280" height="84" rx="8"/>
+        <text class="t" x="820" y="908">Blocked</text>
+        <text class="m" x="820" y="932">5_REJECTED</text>
+        <text class="s" x="820" y="950">never delivered</text>
+
+        <polyline class="ln dash" points="360,920 180,920 180,802" marker-end="url(#a)"/>
+        <text class="lab" x="190" y="912">back to cleared folder</text>
+      </svg>
+    </div>
+    <figcaption>Every routed file is also copied to <span class="code">7_ARCHIVE</span> (kept 90 days - Configurable)</figcaption>
+  </figure>
+
+  <div class="tables">
+    <section>
+      <h2>I and O side by side</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th></th><th><span class="ci">I</span> · outgoing</th><th><span class="co">O</span> · incoming</th></tr></thead>
+          <tbody>
+            <tr><td>Flow</td><td>Core banking → SWIFT</td><td>SWIFT → core banking</td></tr>
+            <tr><td>Block 2</td><td><code>{2:I103…}</code></td><td><code>{2:O103…}</code></td></tr>
+            <tr><td>Picked up from</td><td><code>1_CORE_TO_SWIFT</code></td><td><code>2_SWIFT_TO_CORE</code></td></tr>
+            <tr><td>Clear or released</td><td><code>3_CLEARED_TO_SWIFT</code></td><td><code>3_CLEARED_TO_CORE</code></td></tr>
+            <tr><td>Held</td><td colspan="2"><code>4_ON_HOLD</code></td></tr>
+            <tr><td>Blocked</td><td colspan="2"><code>5_REJECTED</code></td></tr>
+            <tr><td>Failed</td><td colspan="2"><code>6_ERRORS</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+       </section>
+
+    <section>
+      <h2>Statuses a message passes through</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Status</th><th>Meaning</th><th>Folder</th></tr></thead>
+          <tbody>
+            <tr><td><code>CLEAN</code></td><td>No match and no hold rule applied</td><td><code>3_CLEARED_*</code></td></tr>
+            <tr><td><code>ON_HOLD</code></td><td>Name match, duplicate or high-risk country, waiting for a decision</td><td><code>4_ON_HOLD</code></td></tr>
+            <tr><td><code>BANKBI_RELEASED</code></td><td>BankBI returned <span class="code">CLEAR</span></td><td><code>3_CLEARED_*</code></td></tr>
+            <tr><td><code>BANKBI_BLOCKED</code></td><td>BankBI returned <span class="code">REJECT</span></td><td><code>5_REJECTED</code></td></tr>
+            <tr><td><code>ERROR</code></td><td>Unknown message type or screening request failed</td><td><code>6_ERRORS</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>

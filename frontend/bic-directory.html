@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SWIFT BIC Directory - SWIFT Screening Connector</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/style.css?v=10" rel="stylesheet"><link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">
+  <link href="/static/css/_risk_modal.css?v=2" rel="stylesheet">
+  <link href="/static/css/_bic_directory.css?v=1" rel="stylesheet">
+  <script>
+    (function(){
+      const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-bs-theme', t);
+      if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
+        document.documentElement.classList.add('sidebar-collapsed');
+        document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="sidebar-show-btn" id="sidebar-show-btn" type="button" aria-label="Show sidebar" title="Show sidebar">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+</button>
+
+<nav class="navbar"><div class="container">
+  <div class="sidebar-brand-wrapper">
+    <a class="navbar-brand fw-semibold" href="/configuration"><span class="brand-mark small-mark">S</span> SWIFT Screening Connector</a>
+    <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <div class="sidebar-section-heading">OPERATIONS</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
+      Control Center
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      SWIFT Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><circle cx="19" cy="11" r="2"/><path d="m22 14-1.5-1.5"/></svg>
+      Screening
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/mt-screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Message Screening
+    </a>
+
+    <div class="sidebar-section-heading">INTELLIGENCE & DATA</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/high-risk">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      High Risk Countries
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/bic-directory">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="8" y1="14" x2="8" y2="17"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="16" y1="14" x2="16" y2="17"/></svg>
+      BIC Directory
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/database">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+      Database Records
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/case-result">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
+      Case Result
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/reports">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      Reports
+    </a>
+
+    <div class="sidebar-section-heading">SYSTEM</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/system-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      System Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/oracle-export">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg>
+      Oracle Export
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/api/diagnostics/download" download>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      Download Log
+    </a>
+    <button type="button" class="btn btn-outline-secondary btn-sm sidebar-logout-btn" id="logout" data-logout>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Log Out
+    </button>
+  </div>
+  <div class="sidebar-theme-toggle">
+    <div class="theme-header-line">
+      <span class="theme-label">Theme Mode</span>
+      <span class="status-indicator-badge" title="Connector operational">
+        <span class="status-pulse-dot"></span>
+        <span>Live</span>
+      </span>
+    </div>
+    <div class="theme-switch-pills" role="radiogroup" aria-label="Theme Mode">
+      <button type="button" class="theme-pill-btn active" data-theme-btn="light" role="radio" aria-checked="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        Light
+      </button>
+      <button type="button" class="theme-pill-btn" data-theme-btn="dark" role="radio" aria-checked="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        Dark
+      </button>
+    </div>
+  </div>
+</div></nav>
+
+<main class="container dashboard-shell">
+
+  <!-- Hero Header -->
+  <header class="bic-hero">
+    <div>
+      <p class="bic-hero-eyebrow">SWIFT REFERENCE DATA · ISO 9362</p>
+      <h1>SWIFT BIC Directory</h1>
+      <p>Official bank directory containing Bank Identifier Codes (BIC), institution names, branch details, cities, and countries loaded from SWIFTRef.</p>
+    </div>
+  </header>
+
+  <!-- KPI Cards -->
+  <div class="bic-kpis">
+    <div class="bic-kpi total">
+      <span class="bic-kpi-label">Total BIC Records</span>
+      <span class="bic-kpi-value" id="kpi-total">–</span>
+    </div>
+    <div class="bic-kpi countries">
+      <span class="bic-kpi-label">🌍 Countries</span>
+      <span class="bic-kpi-value" id="kpi-countries">–</span>
+    </div>
+    <div class="bic-kpi head-offices">
+      <span class="bic-kpi-label">🏛️ Head Offices (XXX)</span>
+      <span class="bic-kpi-value" id="kpi-head-offices">–</span>
+    </div>
+    <div class="bic-kpi branches">
+      <span class="bic-kpi-label">🏢 Branch Offices</span>
+      <span class="bic-kpi-value" id="kpi-branches">–</span>
+    </div>
+  </div>
+
+  <!-- Filter and Search Row -->
+  <section class="info-card mb-4">
+    <div class="bic-filter-row">
+      <!-- Branch Type Tabs -->
+      <div class="bic-tabs" role="radiogroup" aria-label="Filter by branch type">
+        <input type="radio" class="btn-check" name="bic-branch" id="branch-all" value="" checked>
+        <label for="branch-all">All</label>
+        <input type="radio" class="btn-check" name="bic-branch" id="branch-head" value="head">
+        <label for="branch-head">🏛️ Head Offices</label>
+        <input type="radio" class="btn-check" name="bic-branch" id="branch-sub" value="branch">
+        <label for="branch-sub">🏢 Branches</label>
+      </div>
+
+      <!-- Country Filter Dropdown -->
+      <div class="bic-country-select-wrapper">
+        <select id="bic-country-select" class="form-select form-select-sm bic-country-select">
+          <option value="">All Countries</option>
+        </select>
+      </div>
+
+      <!-- Search Input -->
+      <input type="search" id="bic-search" class="form-control bic-search-input"
+             placeholder="Search by BIC code, bank name, city, address, or country…" autocomplete="off">
+    </div>
+
+    <!-- Status Bar -->
+    <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
+      <div id="bic-status" class="bic-status">Loading BIC directory…</div>
+      <div class="d-flex align-items-center gap-2">
+        <label for="bic-limit" class="small text-muted mb-0">Show:</label>
+        <select id="bic-limit" class="form-select form-select-sm" style="width: auto;">
+          <option value="25">25</option>
+          <option value="50" selected>50</option>
+          <option value="100">100</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <div id="bic-message" class="alert d-none mb-3" role="status"></div>
+
+  <!-- Cards Grid -->
+  <div id="bic-grid" class="bic-grid">
+    <div class="bic-loading">Loading institutions…</div>
+  </div>
+
+  <!-- Pagination Controls -->
+  <div class="bic-pagination d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3 mb-5" id="bic-pagination" hidden>
+    <div class="small text-muted" id="pagination-info">Showing 1–50 of 106,689</div>
+    <div class="btn-group" role="group">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-first" title="First Page">« First</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-prev" title="Previous Page">‹ Previous</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm disabled" id="btn-page-current">Page 1</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-next" title="Next Page">Next ›</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-last" title="Last Page">Last »</button>
+    </div>
+  </div>
+
+</main>
+
+<!-- Bank Detail Modal -->
+<div class="modal-backdrop-custom" id="bic-modal-backdrop" aria-hidden="true"></div>
+<div class="modal-panel" id="bic-detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-bank-title" hidden>
+  <div class="modal-panel-header">
+    <h2 class="modal-panel-title" id="modal-bank-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1" style="vertical-align:-3px"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="8" y1="14" x2="8" y2="17"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="16" y1="14" x2="16" y2="17"/></svg>
+      Bank Details
+    </h2>
+    <button type="button" class="modal-close-btn" id="modal-bank-close-btn" aria-label="Close">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="modal-panel-body" id="modal-bank-body">
+    <!-- Populated dynamically -->
+  </div>
+  <div class="modal-panel-footer">
+    <button type="button" class="btn btn-primary" id="modal-bank-done-btn">Close</button>
+  </div>
+</div>
+
+<script src="/static/js/bic-directory.js?v=20261123-auth"></script>
+<script src="/static/js/workspace.js?v=16"></script>
+</body>
+</html>

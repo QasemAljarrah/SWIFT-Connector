@@ -1,0 +1,470 @@
+// SWIFT Screening Connector - Users & permissions
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const ui = window.SwiftUI;
+
+  const state = {
+    users: [],
+    catalog: [],
+    defaults: [],
+    currentUserId: null,
+    filter: 'all',
+    search: '',
+    editing: null,      // user object being edited, or null when creating
+    role: 'user',
+    permissions: new Set()
+  };
+
+  const EVENT_LABELS = {
+    LOGIN_SUCCESS: 'Signed in',
+    LOGIN_FAILED: 'Failed sign-in',
+    LOGIN_BLOCKED: 'Blocked sign-in',
+    USER_CREATED: 'User created',
+    USER_UPDATED: 'User updated',
+    USER_DEACTIVATED: 'User deactivated',
+    PASSWORD_CHANGED: 'Password changed',
+    ADMIN_SEEDED: 'Administrator created'
+  };
+
+  // ── API ────────────────────────────────────────────────────────────────────
+  async function api(path, options) {
+    const opts = Object.assign({ credentials: 'same-origin', cache: 'no-store' }, options || {});
+    opts.headers = Object.assign({}, opts.headers || {});
+    if (opts.method && opts.method !== 'GET') {
+      opts.headers['X-CSRF-Token'] = await ui.csrfToken();
+      if (opts.body && typeof opts.body !== 'string') {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(opts.body);
+      }
+    }
+    const response = await fetch(path, opts);
+    let data = {};
+    try { data = await response.json(); } catch (e) { /* empty */ }
+    if (!response.ok) {
+      let message = 'Request failed (' + response.status + ').';
+      if (typeof data.detail === 'string') message = data.detail;
+      else if (Array.isArray(data.detail) && data.detail.length) message = validationMessage(data.detail[0]);
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  function validationMessage(item) {
+    const field = (item.loc || []).slice(-1)[0];
+    const names = { username: 'Username', password: 'Password', email: 'Email', display_name: 'Full name' };
+    if (field === 'username' && /pattern/i.test(item.type || item.msg || '')) {
+      return 'Username may only contain letters, numbers, dot, dash or underscore.';
+    }
+    return (names[field] ? names[field] + ': ' : '') + (item.msg || 'Invalid value.');
+  }
+
+  // ── Formatting ─────────────────────────────────────────────────────────────
+  function formatDate(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function relative(value) {
+    if (!value) return 'Never';
+    const date = new Date(value);
+    const seconds = (Date.now() - date.getTime()) / 1000;
+    if (seconds < 60) return 'Just now';
+    if (seconds < 3600) return Math.floor(seconds / 60) + ' min ago';
+    if (seconds < 86400) return Math.floor(seconds / 3600) + ' h ago';
+    if (seconds < 86400 * 7) return Math.floor(seconds / 86400) + ' d ago';
+    return formatDate(value);
+  }
+
+  function isLocked(user) {
+    return user.locked_until && new Date(user.locked_until).getTime() > Date.now();
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  // ── Users table ────────────────────────────────────────────────────────────
+  function visibleUsers() {
+    const term = state.search.trim().toLowerCase();
+    return state.users.filter((user) => {
+      if (state.filter === 'admin' && user.role !== 'admin') return false;
+      if (state.filter === 'user' && user.role !== 'user') return false;
+      if (state.filter === 'inactive' && user.is_active) return false;
+      if (!term) return true;
+      return [user.username, user.display_name, user.email].some((v) => (v || '').toLowerCase().includes(term));
+    });
+  }
+
+  function renderStats() {
+    $('stat-total').textContent = state.users.length;
+    $('stat-admins').textContent = state.users.filter((u) => u.role === 'admin' && u.is_active).length;
+    $('stat-users').textContent = state.users.filter((u) => u.role === 'user' && u.is_active).length;
+    $('stat-inactive').textContent = state.users.filter((u) => !u.is_active).length;
+  }
+
+  function renderUsers() {
+    renderStats();
+    const body = $('user-rows');
+    body.replaceChildren();
+    const rows = visibleUsers();
+    if (!rows.length) {
+      const tr = el('tr');
+      const td = el('td', 'um-empty', state.users.length ? 'No users match this filter.' : 'No users yet.');
+      td.colSpan = 5;
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return;
+    }
+    rows.forEach((user) => {
+      const tr = el('tr');
+      tr.tabIndex = 0;
+      tr.dataset.userId = user.user_id;
+      if (state.editing && state.editing.user_id === user.user_id) tr.classList.add('selected');
+
+      const who = el('td');
+      const box = el('div', 'um-user');
+      const avatar = el('span', 'sidebar-avatar', ui.initials(user.display_name || user.username));
+      const text = el('div');
+      const name = el('div', 'um-user-name', user.display_name || user.username);
+      if (user.user_id === state.currentUserId) {
+        const you = el('span', 'text-muted fw-normal', ' (you)');
+        name.appendChild(you);
+      }
+      const sub = el('div', 'um-user-sub', user.username + (user.email ? ' · ' + user.email : ''));
+      text.append(name, sub);
+      box.append(avatar, text);
+      who.appendChild(box);
+
+      const role = el('td');
+      role.appendChild(el('span', 'role-badge ' + user.role, user.role === 'admin' ? 'Administrator' : 'Standard user'));
+
+      const access = el('td', 'um-hide-sm');
+      const count = (user.permissions || []).length;
+      access.appendChild(el('span', 'um-perm-count',
+        user.role === 'admin' ? 'Full access' : count + ' of ' + state.catalog.length + ' permissions'));
+
+      const status = el('td');
+      if (!user.is_active) status.appendChild(el('span', 'status-badge inactive', 'Inactive'));
+      else if (isLocked(user)) status.appendChild(el('span', 'status-badge locked', 'Locked'));
+      else status.appendChild(el('span', 'status-badge active', 'Active'));
+
+      const last = el('td', 'um-hide-sm text-muted', relative(user.last_login_at));
+      if (user.last_login_at) last.title = formatDate(user.last_login_at);
+
+      tr.append(who, role, access, status, last);
+      tr.addEventListener('click', () => openDrawer(user));
+      tr.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDrawer(user); }
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  // ── Activity ───────────────────────────────────────────────────────────────
+  async function loadEvents() {
+    const body = $('event-rows');
+    try {
+      const data = await api('/api/users/events');
+      const names = new Map(state.users.map((u) => [u.user_id, u.username]));
+      body.replaceChildren();
+      if (!data.events || !data.events.length) {
+        const tr = el('tr');
+        const td = el('td', 'um-empty', 'No account activity recorded yet.');
+        td.colSpan = 5;
+        tr.appendChild(td);
+        body.appendChild(tr);
+        return;
+      }
+      data.events.forEach((event) => {
+        const tr = el('tr');
+        tr.style.cursor = 'default';
+        const kind = event.success ? 'active' : 'inactive';
+        const label = el('span', 'status-badge ' + kind, EVENT_LABELS[event.event_type] || event.event_type);
+        const eventCell = el('td');
+        eventCell.appendChild(label);
+        tr.append(
+          el('td', 'text-muted', formatDate(event.created_at)),
+          el('td', 'fw-semibold', event.username || names.get(event.user_id) || '—'),
+          eventCell,
+          el('td', 'um-hide-sm text-muted', event.detail || ''),
+          el('td', 'um-hide-sm text-muted font-monospace', event.ip_address || '—')
+        );
+        body.appendChild(tr);
+      });
+    } catch (error) {
+      body.replaceChildren();
+      const tr = el('tr');
+      const td = el('td', 'um-empty', 'Activity could not be loaded: ' + error.message);
+      td.colSpan = 5;
+      tr.appendChild(td);
+      body.appendChild(tr);
+    }
+  }
+
+  // ── Permission checklist ───────────────────────────────────────────────────
+  const REQUIRES = { 'cases.decide': 'cases.view', 'risk.manage': 'risk.view' };
+
+  function togglePermission(key, on) {
+    if (on) {
+      state.permissions.add(key);
+      if (REQUIRES[key]) state.permissions.add(REQUIRES[key]);
+    } else {
+      state.permissions.delete(key);
+      Object.keys(REQUIRES).forEach((dependent) => {
+        if (REQUIRES[dependent] === key) state.permissions.delete(dependent);
+      });
+    }
+    renderPermissions();
+  }
+
+  function renderPermissions() {
+    const host = $('permission-list');
+    host.replaceChildren();
+    const isAdmin = state.role === 'admin';
+    $('admin-perm-note').classList.toggle('d-none', !isAdmin);
+
+    const groups = [];
+    state.catalog.forEach((perm) => {
+      let group = groups.find((g) => g.name === perm.group);
+      if (!group) { group = { name: perm.group, items: [] }; groups.push(group); }
+      group.items.push(perm);
+    });
+
+    groups.forEach((group) => {
+      const section = el('div', 'perm-group');
+      const title = el('div', 'perm-group-title');
+      title.appendChild(el('span', '', group.name));
+      if (!isAdmin) {
+        const allOn = group.items.every((p) => state.permissions.has(p.key));
+        const toggle = el('button', '', allOn ? 'Clear all' : 'Select all');
+        toggle.type = 'button';
+        toggle.addEventListener('click', () => {
+          group.items.forEach((p) => (allOn ? state.permissions.delete(p.key) : state.permissions.add(p.key)));
+          Object.keys(REQUIRES).forEach((dep) => {
+            if (state.permissions.has(dep)) state.permissions.add(REQUIRES[dep]);
+          });
+          renderPermissions();
+        });
+        title.appendChild(toggle);
+      }
+      section.appendChild(title);
+
+      group.items.forEach((perm) => {
+        const checked = isAdmin || state.permissions.has(perm.key);
+        const label = el('label', 'perm-item' + (checked ? ' checked' : '') + (isAdmin ? ' disabled' : ''));
+        const input = el('input', 'form-check-input');
+        input.type = 'checkbox';
+        input.checked = checked;
+        input.disabled = isAdmin;
+        input.id = 'perm-' + perm.key.replace('.', '-');
+        label.htmlFor = input.id;
+        input.addEventListener('change', () => togglePermission(perm.key, input.checked));
+        const text = el('div');
+        text.append(el('div', 'perm-item-label', perm.label), el('div', 'perm-item-desc', perm.description));
+        label.append(input, text);
+        section.appendChild(label);
+      });
+      host.appendChild(section);
+    });
+  }
+
+  function setRole(role) {
+    state.role = role;
+    document.querySelectorAll('.role-option').forEach((btn) => {
+      const active = btn.dataset.role === role;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+    renderPermissions();
+  }
+
+  // ── Drawer ─────────────────────────────────────────────────────────────────
+  function openDrawer(user) {
+    state.editing = user || null;
+    const creating = !user;
+    const self = user && user.user_id === state.currentUserId;
+    $('form-error').classList.add('d-none');
+    $('user-form').reset();
+
+    $('drawer-title').textContent = creating ? 'New user' : (user.display_name || user.username);
+    $('drawer-subtitle').textContent = creating
+      ? 'Create an account and choose what it can access.'
+      : '@' + user.username + (self ? ' · this is your account' : '');
+    $('save-user').textContent = creating ? 'Create user' : 'Save changes';
+
+    $('f-username').value = creating ? '' : user.username;
+    $('f-username').readOnly = !creating;
+    $('username-help').textContent = creating ? 'Letters, numbers, dot, dash or underscore.' : 'Usernames cannot be changed.';
+    $('f-display').value = creating ? '' : (user.display_name || '');
+    $('f-email').value = creating ? '' : (user.email || '');
+
+    state.permissions = new Set(creating ? state.defaults : (user.permissions || []));
+    document.querySelectorAll('.role-option').forEach((btn) => { btn.disabled = Boolean(self); });
+    $('role-help').textContent = self ? 'You cannot change your own role.' : '';
+    setRole(creating ? 'user' : user.role);
+
+    $('password-title').textContent = creating ? 'Password' : 'Reset password';
+    $('password-label').textContent = creating ? 'Password' : 'New password';
+    $('password-help').textContent = creating
+      ? 'At least 8 characters, including a letter and a number. Share it with the user securely.'
+      : 'Leave blank to keep the current password. Resetting also unlocks a locked account.';
+
+    $('status-section').classList.toggle('d-none', creating);
+    $('f-active').checked = creating ? true : user.is_active;
+    $('f-active').disabled = Boolean(self);
+    $('active-help').textContent = self
+      ? 'You cannot deactivate your own account.'
+      : 'Inactive accounts cannot sign in and are signed out immediately.';
+
+    $('drawer-meta').textContent = creating ? '' : 'Created ' + formatDate(user.created_at);
+
+    $('drawer-overlay').classList.add('open');
+    $('user-drawer').classList.add('open');
+    $('user-drawer').setAttribute('aria-hidden', 'false');
+    renderUsers();
+    setTimeout(() => (creating ? $('f-username') : $('f-display')).focus(), 60);
+  }
+
+  function closeDrawer() {
+    state.editing = null;
+    $('drawer-overlay').classList.remove('open');
+    $('user-drawer').classList.remove('open');
+    $('user-drawer').setAttribute('aria-hidden', 'true');
+    renderUsers();
+  }
+
+  function formError(message) {
+    const box = $('form-error');
+    box.textContent = message;
+    box.classList.remove('d-none');
+    $('user-drawer').querySelector('.ui-drawer-body').scrollTop = 0;
+  }
+
+  async function saveUser(event) {
+    event.preventDefault();
+    $('form-error').classList.add('d-none');
+    const creating = !state.editing;
+    const username = $('f-username').value.trim();
+    const displayName = $('f-display').value.trim();
+    const email = $('f-email').value.trim();
+    const password = $('f-password').value;
+    const confirm = $('f-password2').value;
+
+    if (creating) {
+      if (username.length < 3) return formError('The username must be at least 3 characters.');
+      if (!/^[A-Za-z0-9._-]+$/.test(username)) return formError('Username may only contain letters, numbers, dot, dash or underscore.');
+      if (!password) return formError('Set an initial password for the new user.');
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return formError('Enter a valid email address or leave it blank.');
+    if (password || confirm) {
+      if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+        return formError('The password must be at least 8 characters and contain a letter and a number.');
+      }
+      if (password !== confirm) return formError('The passwords do not match.');
+    }
+    if (state.role === 'user' && state.permissions.size === 0) {
+      if (!window.confirm('This user has no permissions and will not be able to open any page. Continue?')) return;
+    }
+
+    const permissions = state.catalog.map((p) => p.key).filter((key) => state.permissions.has(key));
+    const button = $('save-user');
+    button.disabled = true;
+    try {
+      if (creating) {
+        await api('/api/users', {
+          method: 'POST',
+          body: { username, password, display_name: displayName, email: email || null, role: state.role, permissions }
+        });
+        ui.toast('User “' + username + '” created.', 'success');
+      } else {
+        const user = state.editing;
+        const self = user.user_id === state.currentUserId;
+        const payload = { display_name: displayName, email };
+        if (!self) {
+          payload.role = state.role;
+          payload.is_active = $('f-active').checked;
+        }
+        if (state.role === 'user') payload.permissions = permissions;
+        if (password) payload.password = password;
+        await api('/api/users/' + user.user_id, { method: 'PATCH', body: payload });
+        ui.toast('Changes to “' + user.username + '” saved.', 'success');
+      }
+      closeDrawer();
+      await loadUsers();
+      loadEvents();
+    } catch (error) {
+      formError(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // ── Load ───────────────────────────────────────────────────────────────────
+  async function loadUsers() {
+    const data = await api('/api/users');
+    state.users = data.users || [];
+    state.currentUserId = data.current_user_id;
+    const degraded = $('degraded-alert');
+    if (data.degraded) {
+      degraded.textContent = (data.degraded_reason || 'The user database is unavailable.') +
+        ' Users cannot be created or changed until PostgreSQL is reachable.';
+      degraded.classList.remove('d-none');
+      $('new-user').disabled = true;
+    } else {
+      degraded.classList.add('d-none');
+      $('new-user').disabled = false;
+    }
+    renderUsers();
+  }
+
+  async function init() {
+    try {
+      const catalog = await api('/api/permissions');
+      state.catalog = catalog.permissions || [];
+      state.defaults = catalog.default_user_permissions || [];
+      await loadUsers();
+    } catch (error) {
+      const body = $('user-rows');
+      body.replaceChildren();
+      const tr = el('tr');
+      const td = el('td', 'um-empty', 'Users could not be loaded: ' + error.message);
+      td.colSpan = 5;
+      tr.appendChild(td);
+      body.appendChild(tr);
+    }
+    loadEvents();
+  }
+
+  // ── Events ─────────────────────────────────────────────────────────────────
+  $('new-user').addEventListener('click', () => openDrawer(null));
+  $('user-form').addEventListener('submit', saveUser);
+  $('drawer-overlay').addEventListener('click', closeDrawer);
+  document.querySelectorAll('[data-close-drawer]').forEach((btn) => btn.addEventListener('click', closeDrawer));
+  document.querySelectorAll('.role-option').forEach((btn) => btn.addEventListener('click', () => setRole(btn.dataset.role)));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('user-drawer').classList.contains('open')) closeDrawer();
+  });
+  $('user-search').addEventListener('input', (event) => { state.search = event.target.value; renderUsers(); });
+  document.querySelectorAll('[data-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.filter = btn.dataset.filter;
+      document.querySelectorAll('[data-filter]').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+      });
+      renderUsers();
+    });
+  });
+  $('refresh-events').addEventListener('click', loadEvents);
+
+  init();
+})();

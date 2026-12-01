@@ -1,0 +1,71 @@
+from copy import deepcopy
+
+import pytest
+
+import backend.duplicate_service as ds
+from backend.sftp_service import _apply_duplicate_policy
+
+UETR = "8E0C2A57-1F2B-4C3D-9E8F-0A1B2C3D4E5F"
+
+
+def mt103(trailer: str = "") -> str:
+    return ("{1:F01BANKDEFFAXXX0000000000}{2:I103BANKGB2LXXXXN}{3:{121:" + UETR + "}}{4:\n"
+            ":20:TRN-001\n:23B:CRED\n:32A:261121EUR1250,50\n:50K:/12345\nACME LTD\n"
+            ":59:/DE89370400440532013000\nJOHN DOE\nBERLIN\n:71A:SHA\n-}" + trailer)
+
+
+@pytest.fixture(autouse=True)
+def default_rules(monkeypatch):
+    monkeypatch.setattr(ds, "load_duplicate_rules", lambda path=None: deepcopy(ds.DEFAULT_RULES))
+    monkeypatch.setattr(ds.duplicate_registry, "_save", lambda: None)
+
+
+def test_descriptors_match_stored_metadata():
+    d = ds.extract_swift_descriptors(mt103())
+    assert d["message_reference"] == "TRN-001"
+    assert d["uetr"] == UETR.lower()
+    assert (d["currency"], d["amount"], d["value_date"]) == ("EUR", 1250.5, "2026-11-21")
+    assert d["beneficiary"] == "/DE89370400440532013000\nJOHN DOE\nBERLIN"
+    assert d["ordering_customer"] == "/12345\nACME LTD"
+    assert d["pde_flag"] is False and d["pdm_flag"] is False
+
+
+def test_pde_in_trailer_and_mx_possible_duplicate_are_detected():
+    assert ds.extract_swift_descriptors(mt103("{5:{CHK:123456789ABC}{PDE:}}"))["pde_flag"] is True
+    assert ds.extract_swift_descriptors(mt103("{5:{PDM:}}"))["pdm_flag"] is True
+    mx = ('<AppHdr xmlns="urn:iso:std:iso:20022:tech:xsd:head.001.001.02"><BizMsgIdr>X1</BizMsgIdr>'
+          '<PssblDplct>true</PssblDplct></AppHdr>')
+    assert ds.extract_swift_descriptors(mx)["pde_flag"] is True
+
+
+def test_without_database_message_is_unique_but_marked_incomplete():
+    result = ds.analyze_duplicate(mt103(), database_store=None)
+    assert result["status"] == "UNIQUE" and result["is_duplicate"] is False
+    assert result["complete"] is False and result["error"]
+
+
+def test_protocol_flag_produces_duplicate_verdict_and_summary():
+    result = ds.analyze_duplicate(mt103("{5:{PDE:}}"), database_store=None)
+    assert result["status"] == "PROTOCOL_DUPLICATE"
+    summary = ds.duplicate_summary(result)
+    assert summary["is_duplicate"] is True and summary["match_levels"] == ["PROTOCOL_FLAG"]
+
+
+def test_disabled_protocol_check_is_ignored():
+    result = ds.analyze_duplicate(mt103("{5:{PDE:}}"), database_store=None, rules={"pde_pdm_enabled": False})
+    assert result["is_duplicate"] is False
+
+
+def test_party_normalization_ignores_case_spacing_and_punctuation():
+    assert ds.normalize_party("John  Doe,\nBerlin.") == ds.normalize_party("JOHN DOE BERLIN")
+
+
+def test_hold_policy_sends_clean_duplicate_to_manual_review():
+    held = _apply_duplicate_policy({"status": "CLEAN", "summary": "ok"},
+                                   {"is_duplicate": True, "policy_action": "HOLD", "headline": "Same transaction seen before"})
+    assert held["status"] == "BLOCKED" and held["summary"].startswith("Possible duplicate payment")
+    warned = _apply_duplicate_policy({"status": "CLEAN", "summary": "ok"},
+                                     {"is_duplicate": True, "policy_action": "FLAG_AND_WARN", "headline": "x"})
+    assert warned["status"] == "CLEAN"
+    untouched = _apply_duplicate_policy({"status": "CLEAN", "summary": "ok"}, {"is_duplicate": False})
+    assert untouched["status"] == "CLEAN" and untouched["summary"] == "ok"

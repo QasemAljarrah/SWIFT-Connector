@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oracle Export - SWIFT Screening Connector</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/style.css?v=10" rel="stylesheet">
+  <link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">
+  <link href="/static/css/settings.css?v=30" rel="stylesheet">
+  <script>
+    (function(){
+      const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-bs-theme', t);
+      if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
+        document.documentElement.classList.add('sidebar-collapsed');
+        document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="sidebar-show-btn" id="sidebar-show-btn" type="button" aria-label="Show sidebar" title="Show sidebar">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+</button>
+<nav class="navbar"><div class="container">
+  <div class="sidebar-brand-wrapper">
+    <a class="navbar-brand fw-semibold" href="/configuration"><span class="brand-mark small-mark">S</span> SWIFT Screening Connector</a>
+    <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <div class="sidebar-section-heading">OPERATIONS</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
+      Control Center
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      SWIFT Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><circle cx="19" cy="11" r="2"/><path d="m22 14-1.5-1.5"/></svg>
+      Screening
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/mt-screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Message Screening
+    </a>
+
+    <div class="sidebar-section-heading">INTELLIGENCE & DATA</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/high-risk">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      High Risk Countries
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/bic-directory">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="8" y1="14" x2="8" y2="17"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="16" y1="14" x2="16" y2="17"/></svg>
+      BIC Directory
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/database">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+      Database Records
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/case-result">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
+      Case Result
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/reports">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      Reports
+    </a>
+
+    <div class="sidebar-section-heading">SYSTEM</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/system-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      System Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/oracle-export">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg>
+      Oracle Export
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/api/diagnostics/download" download>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      Download Log
+    </a>
+    <button type="button" class="btn btn-outline-secondary btn-sm sidebar-logout-btn" id="logout" data-logout>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Log Out
+    </button>
+  </div>
+  <div class="sidebar-theme-toggle">
+    <div class="theme-header-line">
+      <span class="theme-label">Theme Mode</span>
+      <span class="status-indicator-badge" title="Connector operational"><span class="status-pulse-dot"></span><span>Live</span></span>
+    </div>
+    <div class="theme-switch-pills" role="radiogroup" aria-label="Theme Mode">
+      <button type="button" class="theme-pill-btn active" data-theme-btn="light" role="radio" aria-checked="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        Light
+      </button>
+      <button type="button" class="theme-pill-btn" data-theme-btn="dark" role="radio" aria-checked="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        Dark
+      </button>
+    </div>
+  </div>
+</div></nav>
+
+<main class="container dashboard-shell cc-shell ox-shell">
+  <header class="cc-hero">
+    <div>
+      <p class="eyebrow">System</p>
+      <h1>Oracle export</h1>
+    </div>
+    <span class="cc-live-pill" id="ox-state" data-state="off"><span class="status-pulse-dot"></span><span id="ox-state-text">Off</span></span>
+  </header>
+
+  <!-- Automatic sending -->
+  <section class="cc-section info-card" id="ox-auto">
+    <header class="cc-section-head">
+      <div>
+        <h2>Automatic sending</h2>
+        <small class="muted">Each message with a possible match is inserted into Oracle as soon as its screening finishes: one customer row and all of its matches.</small>
+      </div>
+      <div class="form-check form-switch ox-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="ox-enabled">
+        <label class="form-check-label" for="ox-enabled" id="ox-enabled-label">Off</label>
+      </div>
+    </header>
+    <div class="cc-stats">
+      <div class="cc-stat ok"><em>Sent today</em><strong id="ox-sent-today">–</strong></div>
+      <div class="cc-stat"><em>Waiting</em><strong id="ox-waiting">–</strong></div>
+      <div class="cc-stat bad"><em>Failed</em><strong id="ox-failed">–</strong></div>
+      <div class="cc-stat"><em>Last check</em><strong id="ox-last">–</strong></div>
+    </div>
+    <div class="row g-3 mt-1">
+      <div class="col-sm-6 col-md-4">
+        <label class="form-label" for="ox-from">Send results screened from</label>
+        <input id="ox-from" class="form-control" type="date">
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <label class="form-label" for="ox-interval">Retry failed and missed results every</label>
+        <select id="ox-interval" class="form-select">
+          <option value="15">15 seconds</option><option value="30">30 seconds</option>
+          <option value="60">1 minute</option><option value="300">5 minutes</option>
+        </select>
+      </div>
+    </div>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="ox-auto-msg" role="status"></span>
+      <button type="button" class="btn btn-outline-primary" id="ox-run">Send waiting results now</button>
+    </footer>
+  </section>
+
+  <!-- Connection -->
+  <section class="cc-section info-card" id="ox-conn">
+    <header class="cc-section-head">
+      <div><h2>Oracle connection</h2></div>
+      <span class="cc-chip" id="ox-chip">Not tested</span>
+    </header>
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label" for="ox-dsn">Connection string</label>
+        <input id="ox-dsn" class="form-control font-monospace" type="text" spellcheck="false" autocomplete="off" placeholder="db-host:1521/SERVICE_NAME   or   (DESCRIPTION=(ADDRESS=...)(CONNECT_DATA=...))">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="ox-user">User name</label>
+        <input id="ox-user" class="form-control" type="text" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="ox-pass">Password</label>
+        <input id="ox-pass" class="form-control" type="password" autocomplete="new-password">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="ox-schema">Schema</label>
+        <input id="ox-schema" class="form-control font-monospace" type="text" spellcheck="false">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="ox-customers">Customers table</label>
+        <input id="ox-customers" class="form-control font-monospace" type="text" spellcheck="false">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="ox-watchlist">Watchlist table</label>
+        <input id="ox-watchlist" class="form-control font-monospace" type="text" spellcheck="false">
+      </div>
+      <div class="col-md-4 offset-md-4">
+        <label class="form-label" for="ox-fields">Screened fields table</label>
+        <input id="ox-fields" class="form-control font-monospace" type="text" spellcheck="false">
+      </div>
+    </div>
+    <ul class="ox-checks" id="ox-checks" hidden></ul>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="ox-conn-msg" role="status"></span>
+      <button type="button" class="btn btn-outline-primary" id="ox-test">Test connection</button>
+      <button type="button" class="btn btn-primary" data-ox-save>Save settings</button>
+    </footer>
+  </section>
+
+  <!-- Fixed values -->
+  <section class="cc-section info-card" id="ox-values">
+    <header class="cc-section-head">
+      <div>
+        <h2>Fixed values</h2>
+        <small class="muted">Used in every row. The other columns are filled from the screening result.</small>
+      </div>
+    </header>
+    <div class="row g-3">
+          <div class="col-12 col-md-8 col-xl-6">
+            <label class="form-label font-monospace small" for="ox-v-cus_num_format">CUS_NUM, REL_CUS_NUM</label>
+            <input id="ox-v-cus_num_format" data-value="cus_num_format" class="form-control font-monospace" type="text" autocomplete="off" placeholder="{reference}-{type}">
+            <div class="form-text">{reference} = field 20 / MsgId, {type} = message type. E.g. <span class="font-monospace">{reference}-{type}</span> gives <span class="font-monospace">REF123-MT103</span>.</div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-country_code">COUNTRY_CODE</label>
+            <input id="ox-v-country_code" data-value="country_code" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-inst_code">INST_CODE</label>
+            <input id="ox-v-inst_code" data-value="inst_code" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-bra_code">BRA_CODE</label>
+            <input id="ox-v-bra_code" data-value="bra_code" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-initial_status">INITIAL_STATUS</label>
+            <input id="ox-v-initial_status" data-value="initial_status" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-aml_scenario_code">AML_SCENARIO_CODE</label>
+            <input id="ox-v-aml_scenario_code" data-value="aml_scenario_code" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-filter_method">FILTER_METHOD</label>
+            <input id="ox-v-filter_method" data-value="filter_method" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-minimum_score">MINIMUM_SCORE</label>
+            <input id="ox-v-minimum_score" data-value="minimum_score" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-line_value">LINE_VALUE</label>
+            <input id="ox-v-line_value" data-value="line_value" class="form-control" type="text" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-tag_no">TAG_NO</label>
+            <input id="ox-v-tag_no" data-value="tag_no" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-req_id">REQ_ID</label>
+            <input id="ox-v-req_id" data-value="req_id" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+    </div>
+    <h3 class="cc-sub ox-values-sub">Screened fields table</h3>
+    <div class="row g-3">
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-aml_rule_code">AML_RULE_CODE</label>
+            <input id="ox-v-aml_rule_code" data-value="aml_rule_code" class="form-control" type="text" autocomplete="off" placeholder="empty = NULL">
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-fields_scenario_code">AML_SCENARIO_CODE</label>
+            <input id="ox-v-fields_scenario_code" data-value="fields_scenario_code" class="form-control" type="text" autocomplete="off">
+          </div>
+          <div class="col-12 col-md-8 col-xl-6">
+            <label class="form-label font-monospace small" for="ox-v-parameter_code_format">PARAMETER_CODE</label>
+            <input id="ox-v-parameter_code_format" data-value="parameter_code_format" class="form-control font-monospace" type="text" autocomplete="off" placeholder="{name} ({tag})">
+            <div class="form-text">{name} = field business name, {tag} = field code. E.g. <span class="font-monospace">{name} ({tag})</span> gives <span class="font-monospace">Ordering customer (50K)</span>. Up to 40 characters.</div>
+          </div>
+    </div>
+    <h3 class="cc-sub ox-values-sub">MX messages (ISO 20022)</h3>
+    <p class="form-text mt-0">Used instead of the codes above when the message is MX (pacs, camt, pain …). Everything else is the same as for MT.</p>
+    <div class="row g-3">
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-mx_aml_scenario_code">AML_SCENARIO_CODE</label>
+            <input id="ox-v-mx_aml_scenario_code" data-value="mx_aml_scenario_code" class="form-control" type="text" inputmode="numeric" autocomplete="off">
+            <div class="form-text">Customer and match rows</div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-mx_aml_rule_code">AML_RULE_CODE</label>
+            <input id="ox-v-mx_aml_rule_code" data-value="mx_aml_rule_code" class="form-control" type="text" autocomplete="off">
+            <div class="form-text">Screened fields table</div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-3">
+            <label class="form-label font-monospace small" for="ox-v-mx_fields_scenario_code">AML_SCENARIO_CODE</label>
+            <input id="ox-v-mx_fields_scenario_code" data-value="mx_fields_scenario_code" class="form-control" type="text" autocomplete="off">
+            <div class="form-text">Screened fields table</div>
+          </div>
+    </div>
+    <details class="ox-map">
+      <summary>Where the other columns come from</summary>
+      <table class="table table-sm mb-0 cc-gw-table">
+        <tbody>
+          <tr><td class="font-monospace">CUS_NUM, REL_CUS_NUM</td><td>Message reference and message type, in the CUS_NUM format above</td></tr>
+          <tr><td class="font-monospace">CIF</td><td>SWIFT message reference (field 20 / MsgId)</td></tr>
+          <tr><td class="font-monospace">CUS_NAME</td><td>The screened name</td></tr>
+          <tr><td class="font-monospace">SEQ</td><td>1, 2, 3 … for each screened name in the message</td></tr>
+          <tr><td class="font-monospace">ID, SDNENTRY_ID, LIST_ID</td><td>From the AML API match</td></tr>
+          <tr><td class="font-monospace">SCORE, REL_TYPE</td><td>Match score and match type (e.g. a.k.a.)</td></tr>
+          <tr><td class="font-monospace">PARAMETER_CODE, PARAMETER_VALUE</td><td>The screened field's business name and code (e.g. Ordering customer (50K)) and its value (up to 100 characters)</td></tr>
+          <tr><td class="font-monospace">TRA_DATE</td><td>The date the message was screened</td></tr>
+          <tr><td class="font-monospace">DAY_DATE, CREATION_DATE</td><td>TRUNC(SYSDATE), SYSDATE</td></tr>
+        </tbody>
+      </table>
+    </details>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="ox-values-msg" role="status"></span>
+      <button type="button" class="btn btn-primary" data-ox-save>Save settings</button>
+    </footer>
+  </section>
+
+  <!-- Statements -->
+  <section class="cc-section info-card" id="ox-sql">
+    <header class="cc-section-head">
+      <div>
+        <h2>Statements</h2>
+        <small class="muted">Run in this order for every result, as one transaction.</small>
+      </div>
+    </header>
+    <p class="form-text mt-0 mb-3">Edit any statement. Click a value to insert it at the cursor; it is filled in for every row. Leave a statement unchanged to keep it in step with the table names above.</p>
+    <ol class="ox-steps">
+      <li>
+        <div class="ox-step-head">
+          <h3 class="cc-sub">Insert the customer rows <span class="muted">· one per screened name</span> <span class="cc-result-pill warn" data-custom="customers" hidden>Edited</span></h3>
+        </div>
+        <textarea id="ox-sql-customers" class="form-control code-input ox-sql-edit" rows="6" spellcheck="false" data-statement="customers"></textarea>
+        <div class="ox-binds"><span class="muted">Values:</span> <span data-binds="customers"></span><button type="button" class="btn btn-link btn-sm p-0 ms-auto" data-reset="customers" hidden>Reset to default</button></div>
+      </li>
+      <li>
+        <div class="ox-step-head">
+          <h3 class="cc-sub">Insert the watchlist rows <span class="muted">· one per match</span> <span class="cc-result-pill warn" data-custom="watchlist" hidden>Edited</span></h3>
+        </div>
+        <textarea id="ox-sql-watchlist" class="form-control code-input ox-sql-edit" rows="8" spellcheck="false" data-statement="watchlist"></textarea>
+        <div class="ox-binds"><span class="muted">Values:</span> <span data-binds="watchlist"></span><button type="button" class="btn btn-link btn-sm p-0 ms-auto" data-reset="watchlist" hidden>Reset to default</button></div>
+      </li>
+      <li>
+        <div class="ox-step-head">
+          <h3 class="cc-sub">Insert the screened field <span class="muted">· one per screened field</span> <span class="cc-result-pill warn" data-custom="fields" hidden>Edited</span></h3>
+          <div class="form-check form-switch ox-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="ox-fields-enabled">
+            <label class="form-check-label" for="ox-fields-enabled" id="ox-fields-label">On</label>
+          </div>
+        </div>
+        <textarea id="ox-sql-fields" class="form-control code-input ox-sql-edit" rows="6" spellcheck="false" data-statement="fields"></textarea>
+        <div class="ox-binds"><span class="muted">Values:</span> <span data-binds="fields"></span><button type="button" class="btn btn-link btn-sm p-0 ms-auto" data-reset="fields" hidden>Reset to default</button></div>
+      </li>
+      <li>
+        <div class="ox-step-head">
+          <h3 class="cc-sub">Run after the insert</h3>
+          <div class="form-check form-switch ox-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="ox-after-enabled">
+            <label class="form-check-label" for="ox-after-enabled" id="ox-after-label">On</label>
+          </div>
+        </div>
+        <textarea id="ox-after-sql" class="form-control code-input" rows="4" spellcheck="false"></textarea>
+        <div class="form-text">If this step fails, the inserted rows are rolled back and the result is marked Failed. To keep the status in the log, add <code>:status := P_STATUS;</code> before <code>END;</code>.</div>
+      </li>
+      <li><h3 class="cc-sub">COMMIT</h3></li>
+    </ol>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="ox-sql-msg" role="status"></span>
+      <button type="button" class="btn btn-outline-secondary" id="ox-after-default">Use the default</button>
+      <button type="button" class="btn btn-primary" data-ox-save>Save settings</button>
+    </footer>
+  </section>
+
+  <!-- Decision from BankBI -->
+  <section class="cc-section info-card" id="ox-decision">
+    <header class="cc-section-head">
+      <div>
+        <h2>Decision from BankBI</h2>
+        <small class="muted">Held messages are released or blocked from the FINAL_STATUS set in BankBI, checked at the interval above. Case Results only shows them for viewing and audit.</small>
+      </div>
+      <div class="form-check form-switch ox-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="ox-decision-enabled">
+        <label class="form-check-label" for="ox-decision-enabled" id="ox-decision-label">On</label>
+      </div>
+    </header>
+    <div class="row g-3">
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label" for="ox-decision-block">FINAL_STATUS that blocks</label>
+        <input id="ox-decision-block" class="form-control" type="text" autocomplete="off" placeholder="4">
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label" for="ox-decision-release">FINAL_STATUS that releases</label>
+        <input id="ox-decision-release" class="form-control" type="text" autocomplete="off" placeholder="2">
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="ox-decision-sql">Decision query <span class="muted">· first column of the first row</span></label>
+        <textarea id="ox-decision-sql" class="form-control code-input" rows="3" spellcheck="false"></textarea>
+        <div class="form-text">Values: <code>:CUS_NUM</code> (required), <code>:SEQ</code>, <code>:DAY_DATE</code> — as sent for the held message. Any other FINAL_STATUS keeps the message on hold.</div>
+      </div>
+    </div>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="ox-decision-msg" role="status"></span>
+      <button type="button" class="btn btn-outline-secondary" id="ox-decision-default">Use the default</button>
+      <button type="button" class="btn btn-primary" data-ox-save>Save settings</button>
+    </footer>
+  </section>
+
+  <!-- Log -->
+  <section class="cc-section info-card" id="ox-log">
+    <header class="cc-section-head">
+      <div><h2>Send log</h2></div>
+      <div class="ox-log-tools">
+      <button type="button" class="btn btn-sm btn-outline-danger" id="ox-delete-selected" disabled>Delete selected</button>
+      <div class="cc-period ox-filter" role="group" aria-label="Show">
+        <button type="button" data-filter="" aria-checked="true">All</button>
+        <button type="button" data-filter="WAITING" aria-checked="false">Waiting</button>
+        <button type="button" data-filter="SENT" aria-checked="false">Sent</button>
+        <button type="button" data-filter="FAILED" aria-checked="false">Failed</button>
+      </div>
+      </div>
+    </header>
+    <div class="cc-msg-line"><span class="cc-msg" id="ox-log-msg" role="status"></span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 cc-gw-table">
+        <thead><tr><th class="ox-check"><input type="checkbox" class="form-check-input" id="ox-check-all" aria-label="Select all"></th><th>Screened</th><th>Reference</th><th>Name</th><th>Matches</th><th>Status</th><th>Details</th><th></th></tr></thead>
+        <tbody id="ox-rows"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <dialog class="ox-dialog" id="ox-preview">
+    <header><h2 id="ox-preview-title">Preview</h2><button type="button" class="btn-close" id="ox-preview-close" aria-label="Close"></button></header>
+    <pre id="ox-preview-sql"></pre>
+    <footer>
+      <span class="cc-msg" id="ox-preview-msg" role="status"></span>
+      <label class="ox-del-oracle" hidden><input type="checkbox" class="form-check-input" id="ox-del-oracle"> Also delete these rows from Oracle</label>
+      <button type="button" class="btn btn-outline-secondary" id="ox-preview-copy">Copy SQL</button>
+      <button type="button" class="btn btn-danger" id="ox-del-confirm" hidden>Delete</button>
+    </footer>
+  </dialog>
+</main>
+<script src="/static/js/cc-core.js?v=11"></script>
+<script src="/static/js/oracle-export.js?v=bankbi-10"></script>
+<script src="/static/js/workspace.js?v=16"></script>
+</body>
+</html>

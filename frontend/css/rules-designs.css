@@ -1,0 +1,214 @@
+/* ==========================================================================
+   SWIFT Message Configuration · switchable designs
+   The "Design" drop-down sets data-design on #panel-rules:
+     classic  side list + field tiles (base styles in settings.css, softened here)
+     ledger   compact register: one ruled row per field
+     split    type index across the top, fields in two ruled columns
+   Only the look changes; the markup and the JavaScript are the same.
+
+   Comfort rules used by all three: no pure white glare behind long lists,
+   low-saturation tints for "on" rows, readable secondary text (never the
+   faintest grey), 14px text with roomy rows, and no hard black rules.
+   ========================================================================== */
+
+#panel-rules {
+  --rc-surface: color-mix(in srgb, var(--surface) 94%, var(--bg));   /* calm page behind lists */
+  --rc-row: var(--surface);
+  --rc-zebra: color-mix(in srgb, var(--surface-subtle) 70%, var(--surface));
+  --rc-on: color-mix(in srgb, var(--blue) 7%, var(--surface));        /* chosen row: a soft tint */
+  --rc-on-line: color-mix(in srgb, var(--blue) 30%, var(--line));
+  --rc-hover: color-mix(in srgb, var(--blue) 4%, var(--surface));
+  --rc-accent: color-mix(in srgb, var(--blue) 82%, var(--ink));        /* slightly calmer blue */
+  --rc-ok: color-mix(in srgb, var(--teal) 85%, var(--ink));
+  --rc-rule: var(--line);
+  --rc-text: var(--ink);
+  --rc-text-2: var(--ink-secondary);
+  --rc-num: var(--muted);
+}
+[data-theme="dark"] #panel-rules {
+  --rc-surface: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --rc-zebra: color-mix(in srgb, var(--surface) 92%, #ffffff);
+  --rc-on: color-mix(in srgb, var(--blue) 12%, var(--surface));
+  --rc-on-line: color-mix(in srgb, var(--blue) 35%, var(--line));
+  --rc-hover: color-mix(in srgb, var(--blue) 7%, var(--surface));
+  --rc-accent: color-mix(in srgb, var(--blue) 80%, var(--ink));
+  --rc-ok: color-mix(in srgb, var(--teal) 80%, var(--ink));
+  --rc-text: color-mix(in srgb, var(--ink) 90%, var(--bg));            /* no stark white text */
+}
+
+/* ── Design picker ─────────────────────────────────────────────────────── */
+#panel-rules > .cc-section-head { flex-wrap: wrap; }
+.cc-rules-head-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; max-width: 100%; }
+.cc-design-pick { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-width: 0; max-width: 100%; }
+.cc-design-pick span { font-size: 12px; font-weight: 650; color: var(--muted); }
+.cc-design-pick .form-select { width: auto; min-width: 200px; max-width: 100%; font-weight: 600; }
+@media (max-width: 575.98px) {
+  .cc-rules-head-tools { justify-content: flex-start; width: 100%; }
+  .cc-design-pick { flex: 1 1 100%; }
+  .cc-design-pick .form-select { flex: 1; min-width: 0; }
+}
+
+#panel-rules .cc-fieldpick label,
+#panel-rules .cc-type { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease; }
+#panel-rules .cc-fieldpick label:has(input:focus-visible),
+#panel-rules .cc-type:focus-visible { outline: 2px solid var(--rc-accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  #panel-rules *, #panel-rules *::before, #panel-rules *::after { transition: none !important; }
+}
+
+/* Comfortable defaults shared by all three designs */
+#panel-rules .cc-type-title { color: var(--rc-text-2); }
+#panel-rules .cc-type-state.off { color: var(--rc-text-2); }
+#panel-rules .cc-type-state.on { color: var(--rc-ok); }
+#panel-rules .cc-screened { background: var(--rc-surface); }
+#panel-rules .cc-off-banner { font-weight: 550; }
+
+
+/* ==========================================================================
+   CLASSIC — side list and field tiles, softened
+   ========================================================================== */
+#panel-rules[data-design="classic"] .cc-types { background: var(--rc-surface); }
+#panel-rules[data-design="classic"] .cc-type-group-title { background: var(--rc-surface); }
+#panel-rules[data-design="classic"] .cc-type { padding: 9px 11px; font-size: 13px; }
+#panel-rules[data-design="classic"] .cc-type-code { font-size: 12.5px; }
+#panel-rules[data-design="classic"] .cc-type-title { font-size: 12.5px; line-height: 1.45; }
+#panel-rules[data-design="classic"] .cc-type.active { border-color: var(--rc-on-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 10%, transparent); }
+#panel-rules[data-design="classic"] .cc-type.is-on { border-left-color: var(--rc-ok); }
+#panel-rules[data-design="classic"] .cc-editor { padding: 24px 26px; }
+#panel-rules[data-design="classic"] .cc-fieldpick { gap: 10px; }
+#panel-rules[data-design="classic"] .cc-fieldpick label { padding: 13px 14px; row-gap: 4px; }
+#panel-rules[data-design="classic"] .cc-fieldpick strong { font-size: 14px; font-weight: 600; color: var(--rc-text); }
+#panel-rules[data-design="classic"] .cc-fieldpick small { font-size: 12px; color: var(--rc-text-2); }
+#panel-rules[data-design="classic"] .cc-fieldpick label:hover { background: var(--rc-hover); }
+#panel-rules[data-design="classic"] .cc-fieldpick label:has(input:checked) { background: var(--rc-on); border-color: var(--rc-on-line); }
+
+
+/* ==========================================================================
+   LEDGER & SPLIT — shared register base
+   ========================================================================== */
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-rules { border-radius: 8px; border-color: var(--rc-rule); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-types .form-select,
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-search .form-control { border-radius: 6px; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type {
+  flex-direction: row; align-items: center; margin: 0; padding: 8px 10px; border: 0; border-radius: 0;
+  border-bottom: 1px solid var(--line-subtle); font-size: 13px;
+}
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-head { flex: 1; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-title { display: none; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-code { font-size: 12.5px; color: var(--rc-text); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type:hover { background: var(--rc-hover); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type.is-on { border-left: 0; padding-left: 10px; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type.is-on .cc-type-code { color: var(--rc-ok); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type.active { background: var(--rc-on); box-shadow: inset 3px 0 0 var(--rc-accent); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-state { border-radius: 4px; padding: 1px 7px; font-size: 11px; }
+
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-editor { padding: 0; background: var(--rc-row); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-editor-empty { padding: 40px; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-editor-head { margin: 0; padding: 18px 22px; background: var(--rc-surface); border-bottom: 1px solid var(--rc-rule); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-editor-head h3 { font-size: 17px; font-weight: 680; color: var(--rc-text); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-family-pill,
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-off-banner,
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-pick-head .btn,
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-more,
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-option,
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-screened,
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-screened-chip { border-radius: 6px; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-off-banner { margin: 14px 22px 0; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-pick-head { margin: 0; padding: 12px 22px; border-bottom: 1px solid var(--rc-rule); }
+
+/* Field rows */
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick { display: block; counter-reset: row; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label {
+  align-items: center; gap: 0 14px; min-height: 48px; padding: 10px 22px;
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--line-subtle); background: var(--rc-row);
+}
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label::before {
+  counter-increment: row; content: counter(row, decimal-leading-zero); grid-area: num;
+  font: 500 12px "Cascadia Code", ui-monospace, Consolas, monospace; color: var(--rc-num);
+}
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick small { grid-area: tag; font-size: 13px; font-weight: 600; color: var(--rc-text-2); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick strong { grid-area: name; font-size: 14px; font-weight: 500; line-height: 1.45; color: var(--rc-text); white-space: normal; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label:hover { background: var(--rc-hover); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label:has(input:checked) { background: var(--rc-on); border-color: var(--line-subtle); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label:has(input:checked) small { color: var(--rc-accent); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label:has(input:checked) strong { font-weight: 600; }
+
+/* Calm on/off switch instead of a checkbox */
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick .form-check-input {
+  grid-area: check; grid-row: auto; width: 2.4em; height: 1.3em; margin: 0; border-radius: 2em; cursor: pointer;
+  background-color: var(--surface-subtle); border-color: var(--line-strong);
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba(95,111,134,.55)'/%3e%3c/svg%3e");
+  background-position: left center; background-size: contain; background-repeat: no-repeat;
+}
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick .form-check-input:checked {
+  background-color: var(--rc-accent); border-color: var(--rc-accent); background-position: right center;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+}
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-more { margin: 18px 22px 22px; background: var(--rc-surface); }
+
+
+/* ==========================================================================
+   LEDGER — narrow index on the left, one ruled row per field
+   ========================================================================== */
+#panel-rules[data-design="ledger"] .cc-rules { grid-template-columns: 260px minmax(0, 1fr); min-height: 520px; }
+#panel-rules[data-design="ledger"] .cc-types { padding: 14px 12px; background: var(--rc-surface); }
+#panel-rules[data-design="ledger"] .cc-type-group-title { background: var(--rc-surface); padding: 14px 8px 6px; border-bottom: 1px solid var(--rc-rule); }
+#panel-rules[data-design="ledger"] .cc-type { background: transparent; }
+#panel-rules[data-design="ledger"] .cc-fieldpick label { grid-template-columns: 36px 120px minmax(0, 1fr) auto; grid-template-areas: "num tag name check"; }
+#panel-rules[data-design="ledger"] .cc-fieldpick label:nth-child(even):not(:has(input:checked)) { background: var(--rc-zebra); }
+#panel-rules[data-design="ledger"] .cc-fieldpick label:nth-child(even):not(:has(input:checked)):hover { background: var(--rc-hover); }
+@media (max-width: 991.98px) {
+  #panel-rules[data-design="ledger"] .cc-rules { grid-template-columns: 1fr; }
+  #panel-rules[data-design="ledger"] .cc-types { border-right: 0; border-bottom: 1px solid var(--rc-rule); }
+}
+
+
+/* ==========================================================================
+   SPLIT REGISTER — type codes across the top, fields in two ruled columns
+   ========================================================================== */
+#panel-rules[data-design="split"] .cc-rules { grid-template-columns: 1fr; min-height: 0; }
+#panel-rules[data-design="split"] .cc-types {
+  display: grid; grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
+  grid-template-areas: "label label" "cat search" "hint hint" "list list"; column-gap: 12px;
+  padding: 16px 18px; border-right: 0; border-bottom: 1px solid var(--rc-rule); background: var(--rc-surface);
+}
+#panel-rules[data-design="split"] .cc-types-label { grid-area: label; }
+#panel-rules[data-design="split"] #type-category { grid-area: cat; }
+#panel-rules[data-design="split"] .cc-type-search { grid-area: search; margin-top: 0; }
+#panel-rules[data-design="split"] .cc-type-hint { grid-area: hint; }
+#panel-rules[data-design="split"] .cc-type-list {
+  grid-area: list; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  max-height: 230px; margin: 4px 0 0; padding: 0; border-radius: 6px;
+  border-top: 1px solid var(--rc-rule); border-left: 1px solid var(--rc-rule);
+}
+#panel-rules[data-design="split"] .cc-type-group-title { grid-column: 1 / -1; position: static; padding: 10px 10px 6px; background: var(--rc-surface); border-right: 1px solid var(--rc-rule); border-bottom: 1px solid var(--rc-rule); }
+#panel-rules[data-design="split"] .cc-type-empty { grid-column: 1 / -1; }
+#panel-rules[data-design="split"] .cc-type { border-right: 1px solid var(--rc-rule); border-bottom: 1px solid var(--rc-rule); background: var(--rc-row); }
+#panel-rules[data-design="split"] .cc-fieldpick { columns: 2 320px; column-gap: 0; column-rule: 1px solid var(--rc-rule); }
+#panel-rules[data-design="split"] .cc-fieldpick label { break-inside: avoid; grid-template-columns: 30px 96px minmax(0, 1fr) auto; grid-template-areas: "num tag name check"; padding: 10px 18px; }
+@media (max-width: 767.98px) {
+  #panel-rules[data-design="split"] .cc-types { grid-template-columns: 1fr; grid-template-areas: "label" "cat" "search" "hint" "list"; }
+  #panel-rules[data-design="split"] .cc-type-search { margin-top: 8px; }
+}
+
+/* Phones: drop the row numbers so the field name has room. */
+@media (max-width: 575.98px) {
+  #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label { grid-template-columns: 84px minmax(0, 1fr) auto; grid-template-areas: "tag name check"; padding: 10px 14px; }
+  #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label::before { display: none; }
+}
+
+/* Small print, made comfortable: every small label sits well above 4.5:1 in
+   both themes and is never smaller than 12px. */
+#panel-rules { --rc-small: color-mix(in srgb, var(--ink-secondary) 75%, var(--muted)); }
+#panel-rules .cc-option small { font-size: 12.5px; line-height: 1.5; color: var(--rc-small); }
+#panel-rules .cc-option strong { font-size: 13.5px; }
+#panel-rules .cc-type-state { font-size: 11.5px; }
+#panel-rules .cc-type-state.off { color: var(--rc-small); }
+#panel-rules .cc-type-hint, #panel-rules .cc-pick-count, #panel-rules #editor-subtitle { color: var(--rc-small); font-size: 12.5px; }
+#panel-rules .cc-screened-label { color: var(--rc-small); }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-fieldpick label::before { color: var(--rc-small); }
+#panel-rules .cc-type-group-title { color: var(--rc-small); }
+/* "On" green: a deeper shade in light mode so the green badges and codes read clearly. */
+#panel-rules { --rc-ok: color-mix(in srgb, var(--teal) 68%, var(--ink)); }
+[data-theme="dark"] #panel-rules { --rc-ok: color-mix(in srgb, var(--teal) 80%, var(--ink)); }
+#panel-rules .cc-type-state.on { color: var(--rc-ok); }

@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>High Risk Countries - SWIFT Screening Connector</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/style.css?v=10" rel="stylesheet">
+  <link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">
+  <link href="/static/css/settings.css?v=32" rel="stylesheet">
+  <link href="/static/css/_risk_modal.css?v=2" rel="stylesheet">
+  <script>
+    (function(){
+      const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-bs-theme', t);
+      if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
+        document.documentElement.classList.add('sidebar-collapsed');
+        document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="sidebar-show-btn" id="sidebar-show-btn" type="button" aria-label="Show sidebar" title="Show sidebar">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+</button>
+<nav class="navbar"><div class="container">
+  <div class="sidebar-brand-wrapper">
+    <a class="navbar-brand fw-semibold" href="/configuration"><span class="brand-mark small-mark">S</span> SWIFT Screening Connector</a>
+    <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <div class="sidebar-section-heading">OPERATIONS</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
+      Control Center
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      SWIFT Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><circle cx="19" cy="11" r="2"/><path d="m22 14-1.5-1.5"/></svg>
+      Screening
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/mt-screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Message Screening
+    </a>
+
+    <div class="sidebar-section-heading">INTELLIGENCE & DATA</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/high-risk">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      High Risk Countries
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/bic-directory">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="8" y1="14" x2="8" y2="17"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="16" y1="14" x2="16" y2="17"/></svg>
+      BIC Directory
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/database">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+      Database Records
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/case-result">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
+      Case Result
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/reports">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      Reports
+    </a>
+
+    <div class="sidebar-section-heading">SYSTEM</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/system-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      System Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/oracle-export">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg>
+      Oracle Export
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/api/diagnostics/download" download>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      Download Log
+    </a>
+    <button type="button" class="btn btn-outline-secondary btn-sm sidebar-logout-btn" id="logout" data-logout>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Log Out
+    </button>
+  </div>
+  <div class="sidebar-theme-toggle">
+    <div class="theme-header-line">
+      <span class="theme-label">Theme Mode</span>
+      <span class="status-indicator-badge" title="Connector operational"><span class="status-pulse-dot"></span><span>Live</span></span>
+    </div>
+    <div class="theme-switch-pills" role="radiogroup" aria-label="Theme Mode">
+      <button type="button" class="theme-pill-btn active" data-theme-btn="light" role="radio" aria-checked="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        Light
+      </button>
+      <button type="button" class="theme-pill-btn" data-theme-btn="dark" role="radio" aria-checked="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        Dark
+      </button>
+    </div>
+  </div>
+</div></nav>
+
+<main class="container dashboard-shell cc-shell rs-shell rs-one">
+  <header class="cc-hero">
+    <div>
+      <p class="eyebrow">Intelligence &amp; data</p>
+      <h1>High Risk Countries</h1>
+      <p class="muted">The risk country list, how messages are checked against it, and how it is kept up to date — all in one place.</p>
+    </div>
+    <span class="cc-live-pill" id="rs-state" data-state="off"><span class="status-pulse-dot"></span><span id="rs-state-text">Off</span></span>
+  </header>
+
+  <div class="cc-tabbar">
+    <div class="cc-tabs" role="tablist" aria-label="Country settings">
+      <button type="button" role="tab" class="cc-tab" id="tab-risk" data-tab="risk" aria-controls="panel-risk" data-perm="risk.view">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+        <span class="cc-tab-text"><strong>High-risk countries</strong><small>Black list · grey list · sanctions</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+      <button type="button" role="tab" class="cc-tab" id="tab-detection" data-tab="detection" aria-controls="panel-detection" data-perm="settings.manage" data-sections="country">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
+        <span class="cc-tab-text"><strong>Country detection</strong><small>Find risk countries in messages</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+      <button type="button" role="tab" class="cc-tab" id="tab-updates" data-tab="updates" aria-controls="panel-updates" data-perm="risk.manage">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"/><path d="M16 16h5v5"/></svg></span>
+        <span class="cc-tab-text"><strong>Automatic updates</strong><small>Schedule · sources · import</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+      <button type="button" role="tab" class="cc-tab" id="tab-log" data-tab="log" aria-controls="panel-log" data-perm="risk.view">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/></svg></span>
+        <span class="cc-tab-text"><strong>Update log</strong><small>Downloads · changes · errors</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="cc-panels">
+      <!-- High-risk countries -->
+      <section id="panel-risk" class="cc-panel rs-panel" role="tabpanel" aria-labelledby="tab-risk" tabindex="-1" hidden>
+  <div class="rs-panel-tools">
+    <button type="button" class="btn btn-primary" id="btn-add-country" data-requires="risk.manage">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add Country
+    </button>
+  </div>
+  <div class="risk-kpis">
+    <div class="risk-kpi total">
+      <span class="risk-kpi-label">Total Jurisdictions</span>
+      <span class="risk-kpi-value" id="kpi-total">–</span>
+    </div>
+    <div class="risk-kpi black-list">
+      <span class="risk-kpi-label">🔴 Black List (Call for Action)</span>
+      <span class="risk-kpi-value" id="kpi-black">–</span>
+    </div>
+    <div class="risk-kpi grey-list">
+      <span class="risk-kpi-label">🟡 Grey List (Increased Monitoring)</span>
+      <span class="risk-kpi-value" id="kpi-grey">–</span>
+    </div>
+  </div>
+
+  <section class="info-card mb-4">
+    <div class="risk-filter-row">
+      <div class="risk-tabs" role="radiogroup" aria-label="Filter by risk category">
+        <input type="radio" class="btn-check" name="risk-cat" id="cat-all" value="" checked>
+        <label for="cat-all">All</label>
+        <input type="radio" class="btn-check" name="risk-cat" id="cat-black" value="Black List">
+        <label for="cat-black" class="black-label">🔴 Black List</label>
+        <input type="radio" class="btn-check" name="risk-cat" id="cat-grey" value="Grey List">
+        <label for="cat-grey" class="grey-label">🟡 Grey List</label>
+      </div>
+      <input type="search" id="risk-search" class="form-control risk-search-input"
+             placeholder="Search country name, ISO code, or sanction…" autocomplete="off">
+    </div>
+    <div id="risk-status" class="risk-status"></div>
+  </section>
+
+  <div id="risk-message" class="alert d-none mb-3" role="status"></div>
+  <div id="risk-grid" class="risk-grid">
+    <div class="risk-loading">Loading risk countries…</div>
+  </div>
+
+      </section>
+
+      <!-- Local Country Detection -->
+      <section id="panel-detection" class="cc-section cc-panel info-card" data-section="country" role="tabpanel" aria-labelledby="tab-detection" tabindex="-1" hidden>
+        <header class="cc-section-head">
+          <div>
+            <p class="cc-section-num">Local Country Detection</p>
+            <h2>Find high-risk countries in every message</h2>
+          </div>
+          <span class="cc-chip" id="country-chip">Loading…</span>
+        </header>
+
+        <div class="cc-country-stats" id="country-stats">
+          <div class="cc-stat"><em>Risk countries</em><strong data-cstat="risk">–</strong><small data-cstat="risk-detail">&nbsp;</small></div>
+          <div class="cc-stat"><em>Names &amp; aliases</em><strong data-cstat="aliases">–</strong><small data-cstat="aliases-detail">&nbsp;</small></div>
+          <div class="cc-stat"><em>Cities known</em><strong data-cstat="cities">–</strong><small>From your BIC directory</small></div>
+          <div class="cc-stat warn"><em>Detections · 30 days</em><strong data-cstat="detections">–</strong><small data-cstat="detections-detail">&nbsp;</small></div>
+        </div>
+
+        <div class="cc-country-master">
+          <div class="form-check form-switch cc-switch-lg mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="country-enabled">
+            <label class="form-check-label" for="country-enabled"><strong>Local country detection is on</strong></label>
+          </div>
+        </div>
+
+        <div class="cc-country-modes" id="country-modes">
+          <label class="cc-big-option">
+            <input class="form-check-input" type="checkbox" id="country-bic">
+            <span class="cc-big-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="9" y1="14" x2="9" y2="17"/><line x1="15" y1="14" x2="15" y2="17"/></svg></span>
+            <span>
+              <strong>Detect the country of every bank BIC</strong>
+              <small>Each BIC in the message (header, :52A: to :58A:, MX agents) is looked up in your local BIC directory and its country is checked against the risk list.</small>
+            </span>
+          </label>
+          <div class="cc-big-option">
+            <input class="form-check-input" type="checkbox" id="country-all" aria-labelledby="country-all-title">
+            <span class="cc-big-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+            <span>
+              <strong id="country-all-title">Detect every country mentioned in the message</strong>
+              <small>Reads all fields and finds countries on your risk list from:</small>
+              <span class="cc-source-pills" id="country-sources"></span>
+            </span>
+          </div>
+        </div>
+
+        <div class="cc-country-grid">
+          <div class="cc-country-box">
+            <h3>What to do when a risk country is found</h3>
+            <div id="country-actions" class="cc-country-actions"></div>
+          </div>
+          <div class="cc-country-box">
+            <h3>Sensitivity</h3>
+            <div class="cc-sens">
+              <input type="range" class="form-range" id="country-threshold" min="50" max="95" step="5" aria-label="Minimum confidence">
+              <div class="cc-sens-scale"><span>Catch more</span><strong id="country-threshold-value">70%</strong><span>Fewer false alarms</span></div>
+              <small class="muted" id="country-threshold-help"></small>
+            </div>
+            <div class="cc-exclude mt-3">
+              <div class="cc-exclude-head">
+                <label class="form-label mb-0" for="exclude-country">Excluded countries</label>
+                <span class="cc-exclude-count" id="exclude-count">0</span>
+              </div>
+              <div class="cc-exclude-add">
+                <select id="exclude-country" class="form-select form-select-sm" aria-label="Country to exclude"></select>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="exclude-add">Add to excluded</button>
+              </div>
+              <ul class="cc-exclude-list" id="exclude-list" aria-live="polite"></ul>
+            </div>
+          </div>
+        </div>
+
+        <footer class="cc-section-foot">
+          <span class="cc-msg" id="country-msg" role="status"></span>
+          <button type="button" class="btn btn-primary" id="country-save">Save country detection</button>
+        </footer>
+
+        <div class="cc-country-tools">
+          <section class="cc-country-box cc-try">
+            <h3>Try it on a message</h3>
+            <textarea id="country-test-input" class="form-control" rows="8" spellcheck="false" placeholder="{1:F01...}{2:I103...}{4:&#10;:20:REF&#10;:59:/IR82...&#10;-}"></textarea>
+            <div class="d-flex gap-2 mt-2 align-items-center flex-wrap">
+              <button type="button" class="btn btn-outline-primary btn-sm" id="country-test">Detect countries</button>
+              <button type="button" class="btn btn-link btn-sm" id="country-sample">Load a sample</button>
+              <span class="cc-msg" id="country-test-msg" role="status"></span>
+            </div>
+            <div id="country-test-result" class="cc-country-result"></div>
+          </section>
+
+          <section class="cc-country-box">
+            <h3>Extra names for risk countries</h3>
+            <form class="cc-alias-form" id="alias-form">
+              <select id="alias-country" class="form-select form-select-sm" aria-label="Country" required></select>
+              <input id="alias-text" class="form-control form-control-sm" placeholder="Name, e.g. PERSIA" aria-label="Alias" required maxlength="150">
+              <select id="alias-type" class="form-select form-select-sm" aria-label="Type">
+                <option value="NAME">Country name</option><option value="CITY">City</option>
+                <option value="DEMONYM">Nationality</option><option value="CODE">Code</option>
+              </select>
+              <button type="submit" class="btn btn-sm btn-primary">Add</button>
+            </form>
+            <span class="cc-msg" id="alias-msg" role="status"></span>
+            <ul class="cc-alias-list" id="alias-list"></ul>
+          </section>
+        </div>
+
+        <section class="cc-country-box mt-3">
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <h3 class="mb-0">Recent detections</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="country-recent-refresh">Refresh</button>
+          </div>
+          <div class="table-responsive mt-2">
+            <table class="table table-sm align-middle cc-recent-table mb-0">
+              <thead><tr><th>When</th><th>Message</th><th>Country</th><th>Confidence</th><th>Found by</th><th>Action</th></tr></thead>
+              <tbody id="country-recent"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- Automatic updates -->
+      <section id="panel-updates" class="cc-panel rs-panel ox-shell" role="tabpanel" aria-labelledby="tab-updates" tabindex="-1" hidden>
+  <!-- Schedule -->
+  <section class="cc-section info-card" id="rs-auto">
+    <header class="cc-section-head">
+      <div>
+        <h2>Automatic update</h2>
+        <small class="muted">At the update time every enabled source below is downloaded and the list is updated.</small>
+      </div>
+      <div class="form-check form-switch ox-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="rs-enabled">
+        <label class="form-check-label" for="rs-enabled" id="rs-enabled-label">Off</label>
+      </div>
+    </header>
+    <div class="cc-stats">
+      <div class="cc-stat"><em>Next update</em><strong id="rs-next">–</strong></div>
+      <div class="cc-stat" id="rs-last-tile"><em>Last update</em><strong id="rs-last">–</strong></div>
+      <div class="cc-stat"><em>Last result</em><strong id="rs-last-result">–</strong></div>
+    </div>
+    <div class="row g-3 mt-1">
+      <div class="col-sm-6 col-md-3">
+        <label class="form-label" for="rs-frequency">Update</label>
+        <select id="rs-frequency" class="form-select">
+          <option value="daily">Every day</option>
+          <option value="weekly">Every week</option>
+          <option value="monthly">Every month</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3" id="rs-weekday-col" hidden>
+        <label class="form-label" for="rs-weekday">On</label>
+        <select id="rs-weekday" class="form-select">
+          <option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option>
+          <option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option>
+          <option value="6">Sunday</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3" id="rs-monthday-col" hidden>
+        <label class="form-label" for="rs-monthday">On day</label>
+        <input id="rs-monthday" class="form-control" type="number" min="1" max="31" step="1">
+        <div class="form-text">29–31: the last day in shorter months.</div>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label class="form-label" for="rs-time">Update time</label>
+        <input id="rs-time" class="form-control" type="time" step="60">
+        <div class="form-text">Server time (24-hour).</div>
+      </div>
+    </div>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="rs-auto-msg" role="status"></span>
+      <button type="button" class="btn btn-outline-secondary" id="rs-preview">Preview changes</button>
+      <button type="button" class="btn btn-outline-primary" id="rs-run">Update now</button>
+      <button type="button" class="btn btn-primary" data-rs-save>Save settings</button>
+    </footer>
+  </section>
+
+  <!-- Sources -->
+  <section class="cc-section info-card" id="rs-src">
+    <header class="cc-section-head">
+      <div>
+        <h2>Sources</h2>
+        <small class="muted">Each link lists the countries of one category. Sources run from top to bottom: a country found by an earlier source is not changed by a later one.</small>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="rs-add">Add source</button>
+    </header>
+    <div id="rs-sources" class="rs-sources"></div>
+    <details class="ox-map">
+      <summary>What a link can be</summary>
+      <table class="table table-sm mb-0 cc-gw-table">
+        <tbody>
+          <tr><td>Web page</td><td>Countries named on the page are found by name (e.g. <em>Democratic People's Republic of Korea</em>, <em>Türkiye</em>, <em>Viet Nam</em>). Use <b>Start text</b> and <b>End text</b> to read only the list, not menus and news.</td></tr>
+          <tr><td>CSV file</td><td>A column with ISO codes (<code>iso2</code>, <code>iso3</code>, <code>code</code>) or country names (<code>country</code>, <code>name</code>).</td></tr>
+          <tr><td>JSON</td><td>A list of names or codes, or of objects with <code>iso2</code> / <code>iso3</code> / <code>country</code>.</td></tr>
+          <tr><td>File path</td><td><code>\\server\share\high-risk.csv</code>, <code>C:\lists\fatf.html</code> or <code>file:///…</code>.</td></tr>
+          <tr><td>Safety</td><td>A link that cannot be downloaded, or that has no countries, changes nothing. Countries are never deleted: “removed” switches them off. More than half of a source's countries are never removed at once.</td></tr>
+        </tbody>
+      </table>
+    </details>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="rs-src-msg" role="status"></span>
+      <button type="button" class="btn btn-primary" data-rs-save>Save settings</button>
+    </footer>
+  </section>
+
+  <!-- Paste / upload -->
+  <section class="cc-section info-card" id="rs-imp">
+    <header class="cc-section-head">
+      <div>
+        <h2>Load a list by hand</h2>
+        <small class="muted">For sites that block automated downloads, such as FATF: open the page in your browser, then paste the list here or upload the saved page (Ctrl+S) or a CSV.</small>
+      </div>
+    </header>
+    <div class="row g-3">
+      <div class="col-md-5">
+        <label class="form-label" for="rs-imp-source">Use the settings of</label>
+        <select id="rs-imp-source" class="form-select"></select>
+        <div class="form-text" id="rs-imp-source-help">The countries get this source's category, level and status.</div>
+      </div>
+      <div class="col-md-7">
+        <label class="form-label" for="rs-imp-file">File</label>
+        <input id="rs-imp-file" class="form-control" type="file" accept=".html,.htm,.csv,.json,.txt,text/html,text/csv,application/json,text/plain">
+        <div class="form-text">A saved web page, CSV, JSON or text file (up to 5 MB).</div>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="rs-imp-text">Or paste the list</label>
+        <textarea id="rs-imp-text" class="form-control" rows="6" spellcheck="false" placeholder="Algeria&#10;Angola&#10;Bulgaria&#10;…"></textarea>
+      </div>
+    </div>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="rs-imp-msg" role="status"></span>
+      <button type="button" class="btn btn-outline-secondary" id="rs-imp-preview">Preview changes</button>
+      <button type="button" class="btn btn-primary" id="rs-imp-apply">Update from this list</button>
+    </footer>
+  </section>
+
+  <!-- Connection -->
+  <section class="cc-section info-card" id="rs-net">
+    <header class="cc-section-head">
+      <div>
+        <h2>Download</h2>
+        <small class="muted">How the server downloads the links.</small>
+      </div>
+    </header>
+    <div class="row g-3">
+      <div class="col-sm-6 col-md-3">
+        <label class="form-label" for="rs-timeout">Timeout (seconds)</label>
+        <input id="rs-timeout" class="form-control" type="number" min="5" max="300" step="1">
+      </div>
+      <div class="col-sm-6 col-md-5">
+        <label class="form-label" for="rs-proxy">Proxy</label>
+        <input id="rs-proxy" class="form-control" type="text" autocomplete="off" placeholder="http://proxy.bank.local:8080 (empty = none)">
+      </div>
+      <div class="col-md-4 d-flex align-items-end">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="rs-verify">
+          <label class="form-check-label" for="rs-verify">Check the site's certificate (HTTPS)</label>
+        </div>
+      </div>
+    </div>
+    <p class="form-text mb-0 mt-3">The FATF website blocks automated downloads with a browser check. If a FATF source fails with that message, save the FATF list to a file or an internal page and use that link instead.</p>
+    <footer class="cc-section-foot">
+      <span class="cc-msg" id="rs-net-msg" role="status"></span>
+      <button type="button" class="btn btn-primary" data-rs-save>Save settings</button>
+    </footer>
+  </section>
+
+  <template id="rs-source-tpl">
+    <article class="rs-source" data-source>
+      <header class="rs-source-head">
+        <span class="rs-order" data-order></span>
+        <input class="form-control rs-name" data-f="name" type="text" maxlength="150" placeholder="Source name" aria-label="Source name">
+        <div class="form-check form-switch ox-switch">
+          <input class="form-check-input" type="checkbox" role="switch" data-f="enabled" aria-label="Use this source">
+        </div>
+        <div class="rs-source-tools">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-act="up" title="Move up" aria-label="Move up">↑</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-act="down" title="Move down" aria-label="Move down">↓</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-act="test">Test</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" data-act="remove">Remove</button>
+        </div>
+      </header>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">Link</label>
+          <input class="form-control font-monospace" data-f="url" type="text" maxlength="2048" placeholder="https://… or \\server\share\list.csv">
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <label class="form-label">Risk category</label>
+          <select class="form-select" data-f="category"></select>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <label class="form-label">Risk level</label>
+          <select class="form-select" data-f="risk_level"></select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">FATF status</label>
+          <input class="form-control" data-f="fatf_status" type="text" maxlength="150" placeholder="empty = keep the current value">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Action required</label>
+          <input class="form-control" data-f="action_required" type="text" maxlength="255" placeholder="empty = keep the current value">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Sanctions regime</label>
+          <input class="form-control" data-f="sanctions_regime" type="text" maxlength="255" placeholder="empty = keep the current value">
+        </div>
+      </div>
+      <details class="rs-more">
+        <summary>More options</summary>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Start text</label>
+            <input class="form-control" data-f="start_text" type="text" maxlength="300" placeholder="read the page after this text">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">End text</label>
+            <input class="form-control" data-f="end_text" type="text" maxlength="300" placeholder="and before this text">
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" data-f="remove_missing">
+              <label class="form-check-label">Remove countries that are no longer on this list <span class="muted">(only ones this source added or updated)</span></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" data-f="overwrite_manual">
+              <label class="form-check-label">May change countries added by hand under another category</label>
+            </div>
+          </div>
+        </div>
+      </details>
+      <div class="rs-test" data-test hidden></div>
+    </article>
+  </template>
+
+      </section>
+
+      <!-- Update log -->
+      <section id="panel-log" class="cc-panel rs-panel ox-shell" role="tabpanel" aria-labelledby="tab-log" tabindex="-1" hidden>
+  <div class="rs-panel-tools">
+    <span class="cc-live-pill" id="rl-state" data-state="off"><span class="status-pulse-dot"></span><span id="rl-state-text">Idle</span></span>
+    <button type="button" class="btn btn-primary" id="rl-run" data-requires="risk.manage">Update now</button>
+  </div>
+  <!-- Now running -->
+  <section class="cc-section info-card rs-progress" id="rl-progress" hidden>
+    <header class="cc-section-head"><div><h2>Updating…</h2><small class="muted" id="rl-progress-text"></small></div></header>
+    <div class="rs-bar" role="progressbar" aria-label="Update progress" aria-valuemin="0" aria-valuemax="100" id="rl-bar"><span id="rl-bar-fill"></span></div>
+  </section>
+
+  <!-- Summary -->
+  <section class="cc-section info-card" id="rl-summary">
+    <header class="cc-section-head">
+      <div><h2>Last update</h2><small class="muted" id="rl-last-when">–</small></div>
+      <span class="cc-result-pill" id="rl-last-status">–</span>
+    </header>
+    <div class="cc-stats">
+      <div class="cc-stat"><em>Found</em><strong id="rl-found">–</strong></div>
+      <div class="cc-stat ok"><em>Added</em><strong id="rl-added">–</strong></div>
+      <div class="cc-stat"><em>Updated</em><strong id="rl-updated">–</strong></div>
+      <div class="cc-stat ok"><em>Reactivated</em><strong id="rl-reactivated">–</strong></div>
+      <div class="cc-stat bad"><em>Removed</em><strong id="rl-removed">–</strong></div>
+      <div class="cc-stat warn"><em>Skipped</em><strong id="rl-skipped">–</strong></div>
+    </div>
+    <p class="form-text mb-0 mt-3" id="rl-next"></p>
+  </section>
+
+  <!-- Runs -->
+  <section class="cc-section info-card" id="rl-runs-card">
+    <header class="cc-section-head">
+      <div><h2>Updates</h2><small class="muted">Open an update to see each source's download and the countries it changed.</small></div>
+      <div class="cc-period ox-filter" role="group" aria-label="Show updates" id="rl-run-filter">
+        <button type="button" data-filter="" aria-checked="true">All</button>
+        <button type="button" data-filter="OK" aria-checked="false">Succeeded</button>
+        <button type="button" data-filter="PARTIAL" aria-checked="false">Partly failed</button>
+        <button type="button" data-filter="FAILED" aria-checked="false">Failed</button>
+      </div>
+    </header>
+    <div class="cc-msg-line"><span class="cc-msg" id="rl-runs-msg" role="status"></span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 cc-gw-table rs-runs">
+        <thead><tr><th>Started</th><th>How</th><th>Result</th><th class="text-end">Found</th><th class="text-end">Added</th><th class="text-end">Updated</th><th class="text-end">Reactivated</th><th class="text-end">Removed</th><th class="text-end">Skipped</th><th>Took</th><th></th></tr></thead>
+        <tbody id="rl-runs"><tr><td colspan="11" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Changes -->
+  <section class="cc-section info-card" id="rl-changes-card">
+    <header class="cc-section-head">
+      <div><h2>Country changes</h2><small class="muted">Newest first, across all updates.</small></div>
+      <div class="ox-log-tools">
+        <input type="search" class="form-control form-control-sm rs-search" id="rl-search" placeholder="Country, code or source" aria-label="Search changes">
+        <div class="cc-period ox-filter" role="group" aria-label="Show changes" id="rl-change-filter">
+          <button type="button" data-filter="" aria-checked="true">All</button>
+          <button type="button" data-filter="ADDED" aria-checked="false">Added</button>
+          <button type="button" data-filter="UPDATED" aria-checked="false">Updated</button>
+          <button type="button" data-filter="REACTIVATED" aria-checked="false">Reactivated</button>
+          <button type="button" data-filter="REMOVED" aria-checked="false">Removed</button>
+          <button type="button" data-filter="SKIPPED" aria-checked="false">Skipped</button>
+        </div>
+      </div>
+    </header>
+    <div class="cc-msg-line"><span class="cc-msg" id="rl-changes-msg" role="status"></span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 cc-gw-table">
+        <thead><tr><th>When</th><th>Country</th><th>Change</th><th>Details</th><th>Source</th><th>Update</th></tr></thead>
+        <tbody id="rl-changes"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+      </section>
+
+  </div>
+
+  <dialog class="ox-dialog" id="rs-dialog">
+    <header><h2 id="rs-dialog-title">Preview</h2><button type="button" class="btn-close" id="rs-dialog-close" aria-label="Close"></button></header>
+    <div class="rs-dialog-body" id="rs-dialog-body"></div>
+    <footer>
+      <span class="cc-msg" id="rs-dialog-msg" role="status"></span>
+      <a class="btn btn-outline-secondary" href="#log" id="rs-dialog-log" hidden>Open the update log</a>
+      <button type="button" class="btn btn-primary" id="rs-dialog-apply" hidden>Apply these changes</button>
+    </footer>
+  </dialog>
+  <dialog class="ox-dialog" id="rl-dialog">
+    <header><h2 id="rl-dialog-title">Update</h2><button type="button" class="btn-close" id="rl-dialog-close" aria-label="Close"></button></header>
+    <div class="rs-dialog-body" id="rl-dialog-body"></div>
+    <footer><span class="cc-msg" id="rl-dialog-msg" role="status"></span></footer>
+  </dialog>
+  <div class="cc-savebar" id="cc-savebar" hidden>
+    <span><strong id="savebar-count">0</strong> section(s) have unsaved changes: <span id="savebar-names"></span></span>
+    <button type="button" class="btn btn-primary btn-sm" id="save-all">Save all</button>
+  </div>
+</main>
+
+<!-- ── Add Country Modal ──────────────────────────────────────────────────── -->
+<div class="modal-backdrop-custom" id="add-country-backdrop" aria-hidden="true"></div>
+<div class="modal-panel" id="add-country-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+  <div class="modal-panel-header">
+    <h2 class="modal-panel-title" id="modal-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      Add Risk Country
+    </h2>
+    <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="Close">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <form id="add-country-form" class="modal-panel-form" novalidate autocomplete="off">
+    <div class="modal-panel-body">
+
+      <div id="add-country-alert" class="alert d-none mb-3" role="alert"></div>
+
+      <!-- Category (dropdown) -->
+      <div class="mb-3">
+        <label for="fc-category" class="form-label fw-semibold">Risk Category <span class="text-danger">*</span></label>
+        <select id="fc-category" name="risk_category" class="form-select" required>
+          <option value="" disabled selected>Select category…</option>
+          <option value="Black List">🔴 Black List (Call for Action)</option>
+          <option value="Grey List">🟡 Grey List (Increased Monitoring)</option>
+          <option value="High Risk Jurisdiction">🟠 High Risk Jurisdiction</option>
+          <option value="Comprehensive Sanctions">🟣 Comprehensive Sanctions</option>
+        </select>
+        <div class="invalid-feedback">Please select a risk category.</div>
+      </div>
+
+      <!-- Country Name (free text) -->
+      <div class="mb-3">
+        <label for="fc-name" class="form-label fw-semibold">Country Name <span class="text-danger">*</span></label>
+        <input type="text" id="fc-name" name="country_name" class="form-control"
+               placeholder="e.g. Jordan" maxlength="150" required>
+        <div class="invalid-feedback">Country name is required.</div>
+      </div>
+
+      <!-- ISO codes row -->
+      <div class="row g-2 mb-3">
+        <div class="col-4">
+          <label for="fc-alpha2" class="form-label fw-semibold">ISO Alpha-2</label>
+          <input type="text" id="fc-alpha2" name="iso_alpha2" class="form-control text-uppercase"
+                 placeholder="e.g. JO" maxlength="2" pattern="[A-Za-z]{2}">
+          <div class="form-text">2-letter code</div>
+        </div>
+        <div class="col-4">
+          <label for="fc-alpha3" class="form-label fw-semibold">ISO Alpha-3</label>
+          <input type="text" id="fc-alpha3" name="iso_alpha3" class="form-control text-uppercase"
+                 placeholder="e.g. JOR" maxlength="3" pattern="[A-Za-z]{3}">
+          <div class="form-text">3-letter code</div>
+        </div>
+        <div class="col-4">
+          <label for="fc-numeric" class="form-label fw-semibold">Numeric Code</label>
+          <input type="text" id="fc-numeric" name="country_code_numeric" class="form-control"
+                 placeholder="e.g. 400" maxlength="3" pattern="\d{1,3}">
+          <div class="form-text">Up to 3 digits</div>
+        </div>
+      </div>
+
+      <!-- Risk Level -->
+      <div class="mb-3">
+        <label for="fc-level" class="form-label fw-semibold">Risk Level</label>
+        <select id="fc-level" name="risk_level" class="form-select">
+          <option value="CRITICAL">🔴 CRITICAL</option>
+          <option value="HIGH" selected>🟠 HIGH</option>
+          <option value="MEDIUM">🟡 MEDIUM</option>
+        </select>
+      </div>
+
+      <!-- FATF Status (free text) -->
+      <div class="mb-3">
+        <label for="fc-fatf" class="form-label fw-semibold">FATF Status</label>
+        <textarea id="fc-fatf" name="fatf_status" class="form-control" rows="2"
+                  placeholder="Describe the FATF status…" maxlength="150"></textarea>
+      </div>
+
+      <!-- Action Required (free text) -->
+      <div class="mb-3">
+        <label for="fc-action" class="form-label fw-semibold">Action Required</label>
+        <textarea id="fc-action" name="action_required" class="form-control" rows="2"
+                  placeholder="Describe actions required…" maxlength="255"></textarea>
+      </div>
+
+      <!-- Sanctions Regime (free text) -->
+      <div class="mb-3">
+        <label for="fc-sanctions" class="form-label fw-semibold">Sanctions Regime</label>
+        <input type="text" id="fc-sanctions" name="sanctions_regime" class="form-control"
+               placeholder="e.g. UN, EU, OFAC" maxlength="255">
+      </div>
+
+      <!-- Source URL (free text) -->
+      <div class="mb-3">
+        <label for="fc-url" class="form-label fw-semibold">Source URL</label>
+        <input type="url" id="fc-url" name="source_url" class="form-control"
+               placeholder="https://www.fatf-gafi.org/…" maxlength="2048">
+      </div>
+
+    </div><!-- /.modal-panel-body -->
+
+    <div class="modal-panel-footer">
+      <button type="button" class="btn btn-outline-secondary" id="modal-cancel-btn">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="modal-submit-btn">
+        <span class="spinner-border spinner-border-sm d-none me-1" id="modal-spinner" role="status" aria-hidden="true"></span>
+        Add Country
+      </button>
+    </div>
+  </form>
+</div>
+<!-- ── /Add Country Modal ─────────────────────────────────────────────────── -->
+<script src="/static/js/cc-core.js?v=11"></script>
+<script src="/static/js/countries.js?v=1"></script>
+<script src="/static/js/high-risk.js?v=20261128-one"></script>
+<script src="/static/js/country-detect.js?v=4"></script>
+<script src="/static/js/risk-sync-common.js?v=2"></script>
+<script src="/static/js/risk-sync.js?v=3"></script>
+<script src="/static/js/risk-sync-log.js?v=2"></script>
+<script src="/static/js/workspace.js?v=16"></script>
+</body>
+</html>

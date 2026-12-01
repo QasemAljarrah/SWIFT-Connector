@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "poll_interval_seconds": 5,
+  "notify_on": ["LOGIN_SUCCESS", "LOGIN_FAILED", "LOGIN_BLOCKED"],
+  "digest_threshold": 5,
+  "app_name": "SWIFT Screening Connector",
+  "public_url": "https://swift.yourdomain.com",
+  "smtp": {
+    "host": "smtp.gmail.com",
+    "port": 587,
+    "security": "starttls",
+    "username": "your.sender@gmail.com",
+    "password": "",
+    "from_name": "SWIFT Login Alerts",
+    "from_address": "your.sender@gmail.com",
+    "timeout_seconds": 20
+  },
+  "recipients": ["you@example.com"]
+}

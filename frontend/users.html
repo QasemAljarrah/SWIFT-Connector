@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Users &amp; permissions - SWIFT Screening Connector</title>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/style.css?v=10" rel="stylesheet"><link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">  <script>
+    (function(){
+      const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-bs-theme', t);
+      if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
+        document.documentElement.classList.add('sidebar-collapsed');
+        document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
+      }
+    })();
+  </script></head>
+<body><div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="sidebar-show-btn" id="sidebar-show-btn" type="button" aria-label="Show sidebar" title="Show sidebar">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+</button>
+<nav class="navbar"><div class="container">
+  <div class="sidebar-brand-wrapper">
+    <a class="navbar-brand fw-semibold" href="/configuration"><span class="brand-mark small-mark">S</span> SWIFT Screening Connector</a>
+    <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <div class="sidebar-section-heading">OPERATIONS</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
+      Control Center
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      SWIFT Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><circle cx="19" cy="11" r="2"/><path d="m22 14-1.5-1.5"/></svg>
+      Screening
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/mt-screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Message Screening
+    </a>
+
+    <div class="sidebar-section-heading">INTELLIGENCE & DATA</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/high-risk">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      High Risk Countries
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/bic-directory">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="8" y1="14" x2="8" y2="17"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="16" y1="14" x2="16" y2="17"/></svg>
+      BIC Directory
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/database">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+      Database Records
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/case-result">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
+      Case Result
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/reports">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      Reports
+    </a>
+
+    <div class="sidebar-section-heading">SYSTEM</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/system-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      System Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/oracle-export">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg>
+      Oracle Export
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/users">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Users &amp; Permissions
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/api/diagnostics/download" download>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      Download Log
+    </a>
+    <button type="button" class="btn btn-outline-secondary btn-sm sidebar-logout-btn" id="logout" data-logout>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Log Out
+    </button>
+  </div>
+  <div class="sidebar-theme-toggle">
+    <div class="theme-header-line">
+      <span class="theme-label">Theme Mode</span>
+      <span class="status-indicator-badge" title="Connector operational">
+        <span class="status-pulse-dot"></span>
+        <span>Live</span>
+      </span>
+    </div>
+    <div class="theme-switch-pills" role="radiogroup" aria-label="Theme Mode">
+      <button type="button" class="theme-pill-btn active" data-theme-btn="light" role="radio" aria-checked="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        Light
+      </button>
+      <button type="button" class="theme-pill-btn" data-theme-btn="dark" role="radio" aria-checked="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        Dark
+      </button>
+    </div>
+  </div>
+</div></nav>
+<main class="container dashboard-shell">
+  <header class="mb-4 d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <p class="eyebrow">ACCESS CONTROL</p>
+      <h1>Users &amp; permissions</h1>
+      <p class="muted mb-0">Create accounts, choose who is an administrator and grant standard users only the pages they need.</p>
+    </div>
+    <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="button" id="new-user">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      New user
+    </button>
+  </header>
+
+  <div class="alert alert-warning d-none" id="degraded-alert" role="status"></div>
+
+  <section class="um-stats" aria-label="User summary">
+    <div class="um-stat"><div class="um-stat-label">Total users</div><div class="um-stat-value" id="stat-total">–</div></div>
+    <div class="um-stat"><div class="um-stat-label">Administrators</div><div class="um-stat-value" id="stat-admins">–</div></div>
+    <div class="um-stat"><div class="um-stat-label">Standard users</div><div class="um-stat-value" id="stat-users">–</div></div>
+    <div class="um-stat"><div class="um-stat-label">Inactive</div><div class="um-stat-value" id="stat-inactive">–</div></div>
+  </section>
+
+  <section class="info-card mb-4">
+    <div class="um-toolbar">
+      <div class="um-search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input class="form-control" type="search" id="user-search" placeholder="Search name, username or email" aria-label="Search users">
+      </div>
+      <div class="um-filter" role="tablist" aria-label="Filter users">
+        <button type="button" class="active" data-filter="all" role="tab" aria-selected="true">All</button>
+        <button type="button" data-filter="admin" role="tab" aria-selected="false">Admins</button>
+        <button type="button" data-filter="user" role="tab" aria-selected="false">Users</button>
+        <button type="button" data-filter="inactive" role="tab" aria-selected="false">Inactive</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table um-table align-middle">
+        <thead>
+          <tr><th>User</th><th>Role</th><th class="um-hide-sm">Access</th><th>Status</th><th class="um-hide-sm">Last sign-in</th></tr>
+        </thead>
+        <tbody id="user-rows"><tr><td colspan="5" class="um-empty">Loading users…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="info-card">
+    <div class="section-heading d-flex justify-content-between align-items-center mb-2">
+      <div><p class="eyebrow mb-1">AUDIT</p><h2 class="h5 mb-0">Recent account activity</h2></div>
+      <button class="btn btn-outline-secondary btn-sm" type="button" id="refresh-events">Refresh</button>
+    </div>
+    <div class="table-responsive">
+      <table class="table um-table align-middle mb-0">
+        <thead><tr><th>When</th><th>User</th><th>Event</th><th class="um-hide-sm">Details</th><th class="um-hide-sm">IP address</th></tr></thead>
+        <tbody id="event-rows"><tr><td colspan="5" class="um-empty">Loading activity…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- Create / edit user drawer -->
+<div class="ui-overlay" id="drawer-overlay"></div>
+<aside class="ui-drawer" id="user-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+  <form id="user-form" class="d-flex flex-column h-100" novalidate>
+    <div class="ui-drawer-head">
+      <div>
+        <h2 id="drawer-title">New user</h2>
+        <p id="drawer-subtitle">Create an account and choose what it can access.</p>
+      </div>
+      <button type="button" class="ui-close" data-close-drawer aria-label="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="ui-drawer-body">
+      <div class="alert alert-danger d-none" id="form-error" role="alert"></div>
+
+      <h3 class="um-section-title">Account</h3>
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="f-username">Username</label>
+          <input class="form-control" id="f-username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required>
+          <div class="form-text" id="username-help">Letters, numbers, dot, dash or underscore.</div>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="f-display">Full name</label>
+          <input class="form-control" id="f-display" maxlength="150" autocomplete="off">
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="f-email">Email <span class="text-muted fw-normal">(optional)</span></label>
+          <input class="form-control" id="f-email" type="email" maxlength="254" autocomplete="off">
+        </div>
+      </div>
+
+      <h3 class="um-section-title">Role</h3>
+      <div class="role-choice" role="radiogroup" aria-label="Role">
+        <button type="button" class="role-option" data-role="user" role="radio">
+          <strong>Standard user</strong><span>Only the permissions selected below.</span>
+        </button>
+        <button type="button" class="role-option" data-role="admin" role="radio">
+          <strong>Administrator</strong><span>Everything, including managing users.</span>
+        </button>
+      </div>
+      <div class="form-text" id="role-help"></div>
+
+      <h3 class="um-section-title">Permissions</h3>
+      <div class="alert alert-success d-none py-2" id="admin-perm-note">Administrators always have every permission.</div>
+      <div id="permission-list"></div>
+
+      <h3 class="um-section-title" id="password-title">Password</h3>
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="f-password" id="password-label">Password</label>
+          <input class="form-control" id="f-password" type="password" autocomplete="new-password" maxlength="256">
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="f-password2">Confirm password</label>
+          <input class="form-control" id="f-password2" type="password" autocomplete="new-password" maxlength="256">
+        </div>
+        <div class="col-12"><div class="form-text" id="password-help">At least 8 characters, including a letter and a number.</div></div>
+      </div>
+
+      <div id="status-section">
+        <h3 class="um-section-title">Status</h3>
+        <label class="um-switch" for="f-active">
+          <span>
+            <strong class="d-block" style="font-size:13.5px">Account active</strong>
+            <span class="text-muted" style="font-size:12.5px" id="active-help">Inactive accounts cannot sign in and are signed out immediately.</span>
+          </span>
+          <input class="form-check-input" type="checkbox" role="switch" id="f-active">
+        </label>
+      </div>
+    </div>
+    <div class="ui-drawer-foot">
+      <span class="text-muted small" id="drawer-meta"></span>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary" data-close-drawer>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="save-user">Create user</button>
+      </div>
+    </div>
+  </form>
+</aside>
+<script src="/static/js/workspace.js?v=16"></script><script src="/static/js/users.js?v=1"></script></body></html>

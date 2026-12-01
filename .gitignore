@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.pytest-tmp/
+.pytest_run/
+*.py[cod]
+logs/
+
+# Local configuration (contains credentials / secrets); see config/app_config.example.json
+config/app_config.json
+config/connection_config.json
+config/sftp_config.json
+
+# Contains the administrator password
+docs/User_Access_Guide.docx
+
+# Login Alert Service (SMTP password) and its runtime state
+config/login_alert_config.json
+data/login_alert_state.json
+data/mailbox/
+videos/

@@ -1,0 +1,9 @@
+{
+  "exact_hash_enabled": false,
+  "trn_reference_enabled": false,
+  "uetr_enabled": false,
+  "pde_pdm_enabled": false,
+  "financial_attributes_enabled": false,
+  "lookback_window_days": 12,
+  "policy_action": "HOLD"
+}

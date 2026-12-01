@@ -1,0 +1,177 @@
+/* ==========================================================================
+   Risk Countries – Add Country modal & hero action button
+   Updated with explicit visible scrollbar and flex sizing
+   ========================================================================== */
+
+/* Hero layout: text on left, action button on right */
+.risk-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.risk-hero > div:first-child { flex: 1 1 auto; }
+.risk-hero > div:last-child  { flex: 0 0 auto; align-self: center; }
+
+/* Add Country button in the hero (white-on-dark) */
+.risk-hero .btn-primary {
+  background: rgba(255,255,255,0.18);
+  border-color: rgba(255,255,255,0.4);
+  color: #ffffff;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+.risk-hero .btn-primary:hover {
+  background: rgba(255,255,255,0.28);
+  border-color: rgba(255,255,255,0.6);
+}
+
+/* ── Modal backdrop ─────────────────────────────────────────────────────── */
+.modal-backdrop-custom {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  z-index: 1040;
+}
+.modal-backdrop-custom.active { display: block; }
+
+/* ── Modal panel ────────────────────────────────────────────────────────── */
+.modal-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1050;
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  height: min(740px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 72px rgba(0,0,0,0.25), 0 8px 24px rgba(0,0,0,0.14);
+  overflow: hidden;
+}
+
+.modal-panel[hidden] { display: none !important; }
+
+/* Header (fixed at top) */
+.modal-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px 16px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.modal-panel-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.modal-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.modal-close-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* Form container inside modal */
+.modal-panel-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Body (scrollable with dedicated visible scrollbar) */
+.modal-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: scroll !important; /* Force visible scrollbar */
+  padding: 20px 24px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted-light, #94a3b8) var(--surface-subtle, #f1f5f9);
+}
+
+[data-theme="dark"] .modal-panel-body {
+  scrollbar-color: #475569 #1e293b;
+}
+
+/* Chrome / Safari / Edge custom scrollbar */
+.modal-panel-body::-webkit-scrollbar {
+  width: 9px;
+  display: block;
+}
+
+.modal-panel-body::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 6px;
+}
+
+[data-theme="dark"] .modal-panel-body::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+.modal-panel-body::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 6px;
+  border: 2px solid #f1f5f9;
+}
+
+.modal-panel-body::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+[data-theme="dark"] .modal-panel-body::-webkit-scrollbar-thumb {
+  background: #475569;
+  border: 2px solid #1e293b;
+}
+
+[data-theme="dark"] .modal-panel-body::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Footer (fixed at bottom) */
+.modal-panel-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+  background: var(--surface);
+}
+
+/* Validation highlight */
+.was-validated .form-control:invalid,
+.was-validated .form-select:invalid {
+  border-color: #ef4444;
+}
+.was-validated .form-control:valid,
+.was-validated .form-select:valid {
+  border-color: #22c55e;
+}

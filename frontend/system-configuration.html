@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System Configuration - SWIFT Screening Connector</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/style.css?v=10" rel="stylesheet">
+  <link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">
+  <link href="/static/css/settings.css?v=24" rel="stylesheet">
+  <script>
+    (function(){
+      const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-bs-theme', t);
+      if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
+        document.documentElement.classList.add('sidebar-collapsed');
+        document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="sidebar-show-btn" id="sidebar-show-btn" type="button" aria-label="Show sidebar" title="Show sidebar">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+</button>
+<nav class="navbar"><div class="container">
+  <div class="sidebar-brand-wrapper">
+    <a class="navbar-brand fw-semibold" href="/configuration"><span class="brand-mark small-mark">S</span> SWIFT Screening Connector</a>
+    <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <div class="sidebar-section-heading">OPERATIONS</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M12 2v2m0 16v2m-7.07-2.93 1.42-1.42M17.66 6.34l1.41-1.41M2 12h2m16 0h2m-4.93 7.07-1.42-1.42M6.34 6.34 4.93 4.93"/></svg>
+      Control Center
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/swift-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      SWIFT Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><circle cx="19" cy="11" r="2"/><path d="m22 14-1.5-1.5"/></svg>
+      Screening
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/mt-screening">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Message Screening
+    </a>
+
+    <div class="sidebar-section-heading">INTELLIGENCE & DATA</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/high-risk">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      High Risk Countries
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/bic-directory">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="8" y1="14" x2="8" y2="17"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="16" y1="14" x2="16" y2="17"/></svg>
+      BIC Directory
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/database">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+      Database Records
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/case-result">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
+      Case Result
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/reports">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      Reports
+    </a>
+
+    <div class="sidebar-section-heading">SYSTEM</div>
+    <a class="btn btn-outline-secondary btn-sm" href="/system-configuration">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      System Configuration
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/oracle-export">
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg>
+      Oracle Export
+    </a>
+    <a class="btn btn-outline-secondary btn-sm" href="/api/diagnostics/download" download>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      Download Log
+    </a>
+    <button type="button" class="btn btn-outline-secondary btn-sm sidebar-logout-btn" id="logout" data-logout>
+      <svg class="nav-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Log Out
+    </button>
+  </div>
+  <div class="sidebar-theme-toggle">
+    <div class="theme-header-line">
+      <span class="theme-label">Theme Mode</span>
+      <span class="status-indicator-badge" title="Connector operational"><span class="status-pulse-dot"></span><span>Live</span></span>
+    </div>
+    <div class="theme-switch-pills" role="radiogroup" aria-label="Theme Mode">
+      <button type="button" class="theme-pill-btn active" data-theme-btn="light" role="radio" aria-checked="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        Light
+      </button>
+      <button type="button" class="theme-pill-btn" data-theme-btn="dark" role="radio" aria-checked="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        Dark
+      </button>
+    </div>
+  </div>
+</div></nav>
+
+<main class="container dashboard-shell cc-shell">
+  <header class="cc-hero">
+    <div>
+      <p class="eyebrow">System</p>
+      <h1>System configuration</h1>
+    </div>
+    <a class="btn btn-outline-primary cc-run-checks" href="/configuration">Back to Control Center</a>
+  </header>
+
+  <div class="cc-tabbar">
+    <div class="cc-tabs" role="tablist" aria-label="Configuration areas">
+      <button type="button" role="tab" class="cc-tab" id="tab-api" data-tab="api" data-sections="engine authapi" aria-controls="panel-api">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H6a5 5 0 0 0 0 10h3"/><path d="M15 7h3a5 5 0 0 1 0 10h-3"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>
+        <span class="cc-tab-text"><strong>API Connectivity</strong><small>Matcher · token-secured API</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+      <button type="button" role="tab" class="cc-tab" id="tab-database" data-tab="database" aria-controls="panel-database">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg></span>
+        <span class="cc-tab-text"><strong>Database</strong><small>PostgreSQL · Oracle · SQL Server</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+      <button type="button" role="tab" class="cc-tab" id="tab-sftp" data-tab="sftp" aria-controls="panel-sftp">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 16.5 2 2 4-4"/></svg></span>
+        <span class="cc-tab-text"><strong>Secure Transfer Gateway</strong><small>Operations · settings</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="cc-panels">
+      <!-- API Connectivity: matcher + token-secured API -->
+      <section id="panel-api" class="cc-panel cc-api" role="tabpanel" aria-labelledby="tab-api" tabindex="-1" hidden>
+        <div class="cc-route info-card">
+          <div class="cc-route-intro">
+            <p class="cc-section-num">API Connectivity</p>
+            <h2>Upstream screening connections</h2>
+          </div>
+          <div class="cc-route-cards" role="tablist" aria-label="Connection profile">
+            <button type="button" role="tab" class="cc-route-card" id="route-engine" data-api-view="engine" aria-selected="true" aria-controls="panel-engine">
+              <span class="cc-route-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+              <span class="cc-route-text"><strong>Name-matching engine</strong><small>REST · no auth · per-value calls</small></span>
+              <span class="cc-route-badge" data-route-badge="alternative">Standby</span>
+            </button>
+            <button type="button" role="tab" class="cc-route-card" id="route-authapi" data-api-view="authapi" aria-selected="false" aria-controls="panel-authapi">
+              <span class="cc-route-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2 2"/></svg></span>
+              <span class="cc-route-text"><strong>Token-secured API</strong><small>Token → screen → case · admin</small></span>
+              <span class="cc-route-badge" data-route-badge="authenticated">Standby</span>
+            </button>
+          </div>
+        </div>
+
+      <section id="panel-engine" class="cc-section info-card" data-section="engine" data-api-pane="engine" role="tabpanel" aria-labelledby="route-engine">
+        <header class="cc-section-head">
+          <div>
+            <p class="cc-section-num">Profile 1 · Name-matching engine</p>
+            <h2>Matcher REST endpoint</h2>
+            <p class="ap-engine-note" id="engine-auth-note" hidden>The live route is the <a href="#authapi">Token-secured API</a>. This matcher is not called until that route is switched off.</p>
+          </div>
+          <span class="cc-chip" id="engine-chip">Not tested</span>
+        </header>
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label" for="engine-base">Server address</label>
+            <input id="engine-base" class="form-control font-monospace" type="text" spellcheck="false" placeholder="http://matcher-host:5001">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="engine-url">Path</label>
+            <input id="engine-url" class="form-control font-monospace" type="text" spellcheck="false" placeholder="/match">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="engine-method">Method</label>
+            <select id="engine-method" class="form-select"><option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select>
+          </div>
+          <div class="col-12">
+            <div class="d-flex justify-content-between align-items-end">
+              <label class="form-label mb-1" for="engine-body">Request body template (JSON)</label>
+              <button type="button" class="btn btn-link btn-sm p-0" id="engine-format">Format JSON</button>
+            </div>
+            <textarea id="engine-body" class="form-control code-input" rows="12" spellcheck="false"></textarea>
+            <div class="form-text" id="engine-body-hint"><code>{name}</code> is replaced with each screened value.</div>
+          </div>
+        </div>
+        <footer class="cc-section-foot">
+          <span class="cc-msg" id="engine-msg" role="status"></span>
+          <button type="button" class="btn btn-outline-primary" id="engine-test">Test connection</button>
+          <button type="button" class="btn btn-primary" id="engine-save">Save matcher</button>
+        </footer>
+      </section>
+
+      <!-- Token-secured API (3 requests) -->
+      <section id="panel-authapi" class="cc-section info-card" data-section="authapi" data-api-pane="authapi" role="tabpanel" aria-labelledby="route-authapi" hidden>
+        <header class="cc-section-head">
+          <div>
+            <p class="cc-section-num">Profile 2 · Token-secured API · administrators only</p>
+            <h2>Token-protected screening API</h2>
+          </div>
+          <div class="ap-mode">
+            <div class="form-check form-switch cc-switch-lg">
+              <input class="form-check-input" type="checkbox" role="switch" id="ap-enabled">
+              <label class="form-check-label" for="ap-enabled">Make this the live route</label>
+            </div>
+            <small class="muted" id="ap-mode-note">Off: screening uses the name-matching engine.</small>
+          </div>
+        </header>
+
+        <ol class="ap-flow" aria-label="Request order">
+          <li><a href="#ap-req-auth_request"><span>1</span><strong>Get token</strong><small>Once, then reused until it expires</small></a></li>
+          <li><a href="#ap-req-screening_request"><span>2</span><strong>Screen</strong><small>One request per screened value</small></a></li>
+          <li><a href="#ap-req-case_result_request"><span>3</span><strong>Case result</strong><small>Optional, uses the case ID from step 2</small></a></li>
+        </ol>
+
+        <h3 class="cc-sub">Server and credentials</h3>
+        <div class="row g-3">
+          <div class="col-md-10">
+            <label class="form-label" for="ap-base-url">API server address</label>
+            <input id="ap-base-url" class="form-control font-monospace" type="text" spellcheck="false" placeholder="http://api-host">
+          </div>
+          <div class="col-md-5"><label class="form-label" for="ap-username">Username</label><input id="ap-username" class="form-control" type="text" autocomplete="off" spellcheck="false"></div>
+          <div class="col-md-5"><label class="form-label" for="ap-password">Password</label><input id="ap-password" class="form-control" type="password" autocomplete="new-password" placeholder="Enter password"></div>
+        </div>
+
+        <div class="ap-editor-mode">
+          <span class="ap-editor-mode-label">Request editor</span>
+          <label class="ap-mode-side" for="ap-advanced">Simple JSON</label>
+          <div class="form-check form-switch m-0 p-0">
+            <input class="form-check-input m-0" type="checkbox" role="switch" id="ap-advanced" aria-describedby="ap-editor-mode-help">
+          </div>
+          <label class="ap-mode-side" for="ap-advanced">Advanced</label>
+          <small class="muted" id="ap-editor-mode-help"><span class="ap-simple-only">Type each request as plain JSON; only the name and score are filled in for you.</span><span class="ap-adv-only">Tag tables with every dynamic value.</span></small>
+        </div>
+
+        <div id="ap-requests" class="ap-requests"></div>
+
+        <h3 class="cc-sub">Preview</h3>
+        <div class="ap-preview-bar">
+          <label class="form-label mb-0" for="ap-sample">Sample value</label>
+          <input id="ap-sample" class="form-control" type="text" value="JOHN SMITH" spellcheck="false">
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="ap-preview">Show the 3 requests</button>
+        </div>
+        <div id="ap-preview-out" class="ap-preview" hidden></div>
+
+        <footer class="cc-section-foot">
+          <span class="cc-msg" id="authapi-msg" role="status"></span>
+          <button type="button" class="btn btn-outline-primary" id="ap-test-all">Test all 3 requests</button>
+          <button type="button" class="btn btn-primary" id="authapi-save">Save token API</button>
+        </footer>
+      </section>
+      </section>
+
+      <!-- Database -->
+      <section id="panel-database" class="cc-section cc-panel info-card" data-section="database" role="tabpanel" aria-labelledby="tab-database" tabindex="-1" hidden>
+        <header class="cc-section-head">
+          <div>
+            <p class="cc-section-num">Database</p>
+            <h2>Data store connection</h2>
+          </div>
+          <span class="cc-chip" id="database-chip">Checking…</span>
+        </header>
+
+        <div class="cc-db-engines" role="radiogroup" aria-label="Database engine">
+          <label class="cc-db-engine" data-engine="postgresql">
+            <input type="radio" name="db-engine" value="postgresql">
+            <span class="cc-db-logo">PG</span>
+            <span class="cc-db-text"><strong>PostgreSQL</strong><small>psycopg 3 · port 5432</small></span>
+            <em class="cc-db-flag" data-db-flag="postgresql"></em>
+          </label>
+          <label class="cc-db-engine" data-engine="oracle">
+            <input type="radio" name="db-engine" value="oracle">
+            <span class="cc-db-logo">ORA</span>
+            <span class="cc-db-text"><strong>Oracle Database</strong><small>python-oracledb thin · port 1521</small></span>
+            <em class="cc-db-flag" data-db-flag="oracle"></em>
+          </label>
+          <label class="cc-db-engine" data-engine="mssql">
+            <input type="radio" name="db-engine" value="mssql">
+            <span class="cc-db-logo">SQL</span>
+            <span class="cc-db-text"><strong>Microsoft SQL Server</strong><small>pymssql / pyodbc · port 1433</small></span>
+            <em class="cc-db-flag" data-db-flag="mssql"></em>
+          </label>
+        </div>
+        <div class="cc-note" id="db-engine-note" hidden></div>
+
+        <h3 class="cc-sub">Connection</h3>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="db-host">Host</label>
+            <input id="db-host" class="form-control font-monospace" type="text" spellcheck="false" autocomplete="off" placeholder="db-server.bank.local">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label" for="db-port">Port</label>
+            <input id="db-port" class="form-control" type="number" min="1" max="65535">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="db-name" id="db-name-label">Database</label>
+            <input id="db-name" class="form-control font-monospace" type="text" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="db-user">User</label>
+            <input id="db-user" class="form-control font-monospace" type="text" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="db-password">Password</label>
+            <input id="db-password" class="form-control" type="password" autocomplete="new-password" placeholder="Enter password">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="db-schema" id="db-schema-label">Schema</label>
+            <input id="db-schema" class="form-control font-monospace" type="text" spellcheck="false">
+          </div>
+        </div>
+
+        <h3 class="cc-sub">Engine options</h3>
+        <div class="row g-3">
+          <div class="col-md-4" data-db-opt="postgresql">
+            <label class="form-label" for="db-sslmode">TLS mode (sslmode)</label>
+            <select id="db-sslmode" class="form-select">
+              <option value="prefer">prefer: TLS when the server offers it</option>
+              <option value="require">require: always encrypt</option>
+              <option value="verify-full">verify-full: encrypt and verify the certificate</option>
+              <option value="disable">disable: no TLS</option>
+            </select>
+          </div>
+          <div class="col-md-4" data-db-opt="oracle">
+            <label class="form-label" for="db-oracle-mode">Connect by</label>
+            <select id="db-oracle-mode" class="form-select">
+              <option value="service_name">Service name (recommended, PDB)</option>
+              <option value="sid">SID</option>
+            </select>
+          </div>
+          <div class="col-md-4" data-db-opt="mssql">
+            <label class="form-label" for="db-mssql-driver">Driver</label>
+            <select id="db-mssql-driver" class="form-select">
+              <option value="pymssql">pymssql (no ODBC needed)</option>
+              <option value="pyodbc">pyodbc + Microsoft ODBC driver</option>
+            </select>
+          </div>
+          <div class="col-md-4" data-db-opt="mssql" data-db-odbc>
+            <label class="form-label" for="db-odbc-driver">ODBC driver name</label>
+            <input id="db-odbc-driver" class="form-control" type="text" spellcheck="false" value="ODBC Driver 18 for SQL Server">
+          </div>
+          <div class="col-md-4 d-flex flex-column gap-2 pt-md-4" data-db-opt="mssql" data-db-odbc>
+            <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="db-encrypt"> Encrypt connection</label>
+            <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="db-trust-cert"> Trust server certificate</label>
+          </div>
+          <div class="col-12">
+            <label class="form-label mb-1">Connection URL</label>
+            <div class="cc-url-preview"><code id="db-url-preview">–</code></div>
+          </div>
+        </div>
+        <footer class="cc-section-foot">
+          <span class="cc-msg" id="database-msg" role="status"></span>
+          <button type="button" class="btn btn-outline-primary" id="db-test">Test connection</button>
+          <button type="button" class="btn btn-primary" id="db-save">Save &amp; apply</button>
+        </footer>
+      </section>
+
+      <!-- Secure Transfer Gateway (SFTP) -->
+      <section id="panel-sftp" class="cc-panel cc-gateway" role="tabpanel" aria-labelledby="tab-sftp" tabindex="-1" hidden>
+        <div class="cc-gw-switch" role="tablist" aria-label="Gateway view">
+          <button type="button" role="tab" class="cc-gw-view" data-gw-view="ops" aria-selected="true">Operations</button>
+          <button type="button" role="tab" class="cc-gw-view" data-gw-view="settings" aria-selected="false" data-requires="settings.manage">Settings</button>
+          <button type="button" role="tab" class="cc-gw-view" data-gw-view="relay" aria-selected="false" data-requires="settings.manage">Source → Destination</button>
+        </div>
+
+        <!-- Operations: status, sync, polling, inbox, history -->
+        <section class="cc-section info-card" id="gw-ops" data-gw-pane="ops">
+          <header class="cc-section-head">
+            <div class="cc-gw-status">
+              <span class="connection-dot" id="ops-dot"></span>
+              <div>
+                <h2 id="ops-status">Checking the gateway…</h2>
+                <small class="muted" id="ops-detail"></small>
+              </div>
+            </div>
+            <div class="cc-gw-actions">
+              <button type="button" class="btn btn-primary" id="ops-sync">Run sync now</button>
+              <button type="button" class="btn btn-outline-secondary" id="ops-poll">Pause polling</button>
+            </div>
+          </header>
+          <div class="cc-msg-line"><span class="cc-msg" id="ops-msg" role="status"></span></div>
+          <div class="cc-stats">
+            <div class="cc-stat"><em>Processed</em><strong id="ops-total">–</strong></div>
+            <div class="cc-stat ok"><em>Released</em><strong id="ops-clean">–</strong></div>
+            <div class="cc-stat bad"><em>Held / rejected</em><strong id="ops-blocked">–</strong></div>
+            <div class="cc-stat"><em>Waiting in inbox</em><strong id="ops-inbox">–</strong></div>
+          </div>
+
+          <div class="cc-gw-table-head">
+            <h3 class="cc-sub">Files waiting in the inbox</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="ops-scan">Scan inbox</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 cc-gw-table">
+              <thead><tr><th>File</th><th>Size</th><th>Modified</th><th>Folder</th></tr></thead>
+              <tbody id="ops-files"><tr><td colspan="4" class="muted">Press “Scan inbox” to list the files.</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="cc-gw-table-head">
+            <h3 class="cc-sub">Processed messages</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="ops-refresh">Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 cc-gw-table">
+              <thead><tr><th>Time</th><th>File</th><th>Type</th><th>I/O</th><th>Result</th><th>Fields</th><th>Hits</th><th>Moved to</th></tr></thead>
+              <tbody id="ops-history"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="cc-section info-card" id="gw-settings" data-gw-pane="settings" data-section="sftp" hidden>
+        <header class="cc-section-head">
+          <div>
+            <p class="cc-section-num">Secure Transfer Gateway · SFTP / SSH-2</p>
+            <h2>Encrypted message transport between SWIFT and core banking</h2>
+          </div>
+          <div class="form-check form-switch cc-switch-lg">
+            <input class="form-check-input" type="checkbox" role="switch" id="sftp-enabled">
+            <label class="form-check-label" for="sftp-enabled">Gateway online</label>
+          </div>
+        </header>
+
+        <h3 class="cc-sub">SSH endpoint &amp; authentication</h3>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label" for="sftp-host">Host</label><input id="sftp-host" class="form-control" type="text" placeholder="sftp.bank.local"></div>
+          <div class="col-md-2"><label class="form-label" for="sftp-port">Port</label><input id="sftp-port" class="form-control" type="number" min="1" max="65535"></div>
+          <div class="col-md-4"><label class="form-label" for="sftp-timeout">Session timeout (s)</label><input id="sftp-timeout" class="form-control" type="number" min="1" max="300"></div>
+          <div class="col-md-4"><label class="form-label" for="sftp-username">Username</label><input id="sftp-username" class="form-control" type="text" autocomplete="off"></div>
+          <div class="col-md-3"><label class="form-label" for="sftp-auth">Authentication</label>
+            <select id="sftp-auth" class="form-select"><option value="password">Password</option><option value="key">SSH private key</option></select></div>
+          <div class="col-md-5" data-auth="password"><label class="form-label" for="sftp-password">Password</label>
+            <input id="sftp-password" class="form-control" type="password" autocomplete="new-password" placeholder="Leave blank to keep the saved password"></div>
+          <div class="col-md-5" data-auth="key" hidden><label class="form-label" for="sftp-passphrase">Key passphrase</label>
+            <input id="sftp-passphrase" class="form-control" type="password" autocomplete="new-password" placeholder="Optional"></div>
+          <div class="col-12" data-auth="key" hidden><label class="form-label" for="sftp-key">Private key (PEM / OpenSSH)</label>
+            <textarea id="sftp-key" class="form-control code-input" rows="3" spellcheck="false" placeholder="Leave blank to keep the saved key"></textarea></div>
+          <div class="col-12">
+            <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="sftp-strict"> Enforce host-key verification (known_hosts, recommended for production)</label>
+          </div>
+        </div>
+
+        <h3 class="cc-sub">Routing topology</h3>
+        <div class="cc-root">
+          <label class="form-label" for="sftp-root">SWIFT root folder</label>
+          <div class="input-group">
+            <input id="sftp-root" class="form-control font-monospace" type="text" spellcheck="false">
+            <button class="btn btn-outline-primary" type="button" id="sftp-apply-root">Fill all folders from root</button>
+          </div>
+        </div>
+        <div class="cc-flow" id="sftp-folders"></div>
+
+        <h3 class="cc-sub">Ingestion engine</h3>
+        <div class="row g-3 align-items-start">
+          <div class="col-md-6">
+            <label class="form-label" for="sftp-pattern">File patterns</label>
+            <input id="sftp-pattern" class="form-control font-monospace" type="text" spellcheck="false">
+            <div class="form-text" id="sftp-pattern-hint">Comma-separated. Add <code>*.xml</code> to pick up MX (ISO 20022) files.</div>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="sftp-interval">Poll interval (s)</label>
+            <input id="sftp-interval" class="form-control" type="number" min="5" max="86400">
+          </div>
+          <div class="col-md-3 d-flex flex-column gap-2 pt-md-4">
+            <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="sftp-autopoll"> Automatic polling</label>
+            <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="sftp-delete"> Remove from inbox after routing</label>
+          </div>
+        </div>
+
+        <h3 class="cc-sub">Archive retention policy</h3>
+        <div class="cc-retention">
+          <div class="cc-retention-main">
+            <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="sftp-retention-on"> Delete archived messages automatically</label>
+            <div class="cc-retention-days">
+              <label class="form-label" for="sftp-retention-days">Keep messages in the archive for</label>
+              <div class="input-group">
+                <input id="sftp-retention-days" class="form-control" type="number" min="1" max="3650" step="1">
+                <span class="input-group-text">days</span>
+              </div>
+            </div>
+            <p class="form-text mb-0" id="sftp-retention-hint">When this is on, files in the archive folder older than this many days are deleted. The check runs once an hour while automatic polling is running. Only files that match the file patterns are deleted; sub-folders are not touched.</p>
+          </div>
+          <div class="cc-retention-actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="sftp-retention-preview">Count expired files</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="sftp-retention-run">Delete expired files now</button>
+            <span class="cc-msg" id="sftp-retention-msg" role="status"></span>
+            <small class="muted" id="sftp-retention-last"></small>
+          </div>
+        </div>
+
+        <footer class="cc-section-foot">
+          <span class="cc-msg" id="sftp-msg" role="status"></span>
+          <button type="button" class="btn btn-outline-secondary" id="sftp-folders-create">Verify &amp; create folders</button>
+          <button type="button" class="btn btn-outline-primary" id="sftp-test">Test SSH handshake</button>
+          <button type="button" class="btn btn-primary" id="sftp-save">Save gateway</button>
+        </footer>
+      </section>
+
+        <!-- SFTP relay: a separate configuration that copies files from one server to another -->
+        <section class="cc-section info-card cc-relay" id="gw-relay" data-gw-pane="relay" hidden>
+          <header class="cc-section-head">
+            <div>
+              <p class="cc-section-num">Source → Destination</p>
+              <h2>Move message files between two SFTP servers</h2>
+              <p class="muted">Pulls files from a folder on the source server and puts them in a folder on the destination server. This is separate from the gateway settings and does not change them. Files are copied as they are, without screening.</p>
+            </div>
+            <div class="form-check form-switch cc-switch-lg">
+              <input class="form-check-input" type="checkbox" role="switch" id="relay-enabled">
+              <label class="form-check-label" for="relay-enabled">Relay on</label>
+            </div>
+          </header>
+
+          <div class="cc-relay-route">
+            <fieldset class="cc-relay-end" id="relay-source" data-side="source">
+              <legend><span class="cc-relay-badge">1</span> Source server <small>files are taken from here</small></legend>
+            </fieldset>
+            <div class="cc-relay-arrow" aria-hidden="true">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+            </div>
+            <fieldset class="cc-relay-end" id="relay-destination" data-side="destination">
+              <legend><span class="cc-relay-badge">2</span> Destination server <small>files are put here</small></legend>
+            </fieldset>
+          </div>
+
+          <h3 class="cc-sub">Transfer rules</h3>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label" for="relay-pattern">File patterns</label>
+              <input id="relay-pattern" class="form-control font-monospace" type="text" spellcheck="false">
+              <div class="form-text">Comma-separated, e.g. <code>*.fin,*.xml</code>.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="relay-after">After a file is transferred</label>
+              <select id="relay-after" class="form-select">
+                <option value="delete">Delete it from the source</option>
+                <option value="move">Move it to a done folder on the source</option>
+                <option value="keep">Keep it on the source</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="relay-interval">Check every (s)</label>
+              <input id="relay-interval" class="form-control" type="number" min="5" max="86400">
+            </div>
+            <div class="col-md-5" id="relay-done-wrap" hidden>
+              <label class="form-label" for="relay-done">Done folder on the source</label>
+              <input id="relay-done" class="form-control font-monospace" type="text" spellcheck="false" placeholder="/outbox/DONE">
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-4">
+              <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="relay-auto"> Transfer automatically</label>
+              <label class="cc-inline-check"><input class="form-check-input" type="checkbox" id="relay-overwrite"> Replace a file with the same name at the destination</label>
+            </div>
+          </div>
+
+          <div class="cc-gw-table-head">
+            <h3 class="cc-sub">Latest transfers</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="relay-refresh">Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 cc-gw-table">
+              <thead><tr><th>Time</th><th>File</th><th>Size</th><th>Result</th><th>From</th><th>To</th></tr></thead>
+              <tbody id="relay-history"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+
+          <footer class="cc-section-foot">
+            <span class="cc-msg" id="relay-msg" role="status"></span>
+            <span class="small muted" id="relay-state"></span>
+            <button type="button" class="btn btn-outline-primary" id="relay-run">Transfer now</button>
+            <button type="button" class="btn btn-primary" id="relay-save">Save relay</button>
+          </footer>
+        </section>
+      </section>
+  </div>
+
+  <div class="cc-savebar" id="cc-savebar" hidden>
+    <span><strong id="savebar-count">0</strong> section(s) have unsaved changes: <span id="savebar-names"></span></span>
+    <button type="button" class="btn btn-primary btn-sm" id="save-all">Save all</button>
+  </div>
+</main>
+<script src="/static/js/cc-core.js?v=11"></script>
+<script src="/static/js/system-config.js?v=3"></script>
+<script src="/static/js/gateway-ops.js?v=2"></script>
+<script src="/static/js/sftp-relay.js?v=1"></script>
+<script src="/static/js/auth-api.js?v=9"></script>
+<script src="/static/js/workspace.js?v=16"></script>
+</body>
+</html>

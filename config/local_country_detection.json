@@ -1,0 +1,21 @@
+{
+  "enabled": true,
+  "detect_bic_country": true,
+  "detect_message_countries": false,
+  "sources": {
+    "structured_codes": true,
+    "iban": true,
+    "currency": true,
+    "country_names": true,
+    "cities": true,
+    "fuzzy": true
+  },
+  "min_confidence": 70,
+  "actions": {
+    "Grey List": "FLAG",
+    "Black List": "HOLD",
+    "Comprehensive Sanctions": "HOLD",
+    "High Risk Jurisdiction": "FLAG"
+  },
+  "ignore_countries": []
+}

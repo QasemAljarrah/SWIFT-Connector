@@ -1,0 +1,107 @@
+{
+  "minimum_score": 80,
+  "types": {
+    "MT101": {
+      "enabled": false,
+      "fields": [
+        "50a:name",
+        "51a:name",
+        "52a:name",
+        "56a:name",
+        "57a:name",
+        "59a:name"
+      ],
+      "detect_bic": false,
+      "detect_country": false,
+      "minimum_score": null
+    },
+    "MT103": {
+      "enabled": true,
+      "fields": [
+        "50a:name",
+        "50a:address",
+        "51a:name",
+        "51a:address",
+        "52a:name",
+        "52a:address",
+        "53a:name",
+        "53a:address",
+        "54a:name",
+        "54a:address",
+        "55a:name",
+        "55a:address",
+        "56a:name",
+        "56a:address",
+        "57a:name",
+        "57a:address",
+        "59a:name",
+        "59a:address"
+      ],
+      "detect_bic": false,
+      "detect_country": true,
+      "minimum_score": null
+    },
+    "MT202": {
+      "enabled": true,
+      "fields": [
+        "72:full"
+      ],
+      "detect_bic": true,
+      "detect_country": true,
+      "minimum_score": null
+    },
+    "MT700": {
+      "enabled": true,
+      "fields": [
+        "50:name",
+        "50:address",
+        "59:name",
+        "59:address",
+        "51a:name",
+        "51a:address",
+        "52a:name",
+        "52a:address",
+        "41a:name",
+        "41a:address",
+        "42a:name",
+        "42a:address",
+        "53a:name",
+        "53a:address",
+        "57a:name",
+        "57a:address",
+        "58a:name",
+        "58a:address"
+      ],
+      "detect_bic": false,
+      "detect_country": false,
+      "minimum_score": null
+    },
+    "pacs.008": {
+      "enabled": true,
+      "fields": [
+        "Dbtr:name",
+        "Cdtr:name",
+        "Cdtr:address",
+        "UltmtDbtr:name",
+        "UltmtDbtr:address",
+        "UltmtCdtr:name",
+        "UltmtCdtr:address",
+        "InitgPty:name",
+        "InitgPty:address",
+        "DbtrAgt:name",
+        "CdtrAgt:name",
+        "InstgAgt:name",
+        "InstdAgt:name",
+        "IntrmyAgt1:name",
+        "IntrmyAgt2:name",
+        "IntrmyAgt3:name",
+        "PrvsInstgAgt1:name",
+        "PrvsInstgAgt2:name",
+        "PrvsInstgAgt3:name"
+      ],
+      "detect_bic": false,
+      "detect_country": true,
+      "minimum_score": null
+    }
+  }
+}

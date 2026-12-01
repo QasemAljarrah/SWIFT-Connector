@@ -1,0 +1,25 @@
+{
+  "host": "127.0.0.1",
+  "port": 8000,
+  "reload": false,
+  "workers": 1,
+  "log_level": "info",
+  "database": {
+    "connection_string": "postgresql+psycopg://swift_app:CHANGE_ME@localhost:5432/swift_screening",
+    "schema": "public"
+  },
+  "session": {
+    "secret_key": "",
+    "cookie_secure": false,
+    "ttl_seconds": 3600,
+    "idle_timeout_minutes": 15,
+    "idle_warning_seconds": 60
+  },
+  "aml": {
+    "request_timeout": 30
+  },
+  "bootstrap_admin": {
+    "username": "admin",
+    "password": "Admin@123"
+  }
+}
