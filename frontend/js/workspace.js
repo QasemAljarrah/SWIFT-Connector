@@ -574,7 +574,20 @@
   // ── 9. Run Initializers ─────────────────────────────────────────────────────
   initTheme();
 
+  // Skip link: lets keyboard users jump past the sidebar to the page content.
+  function addSkipLink() {
+    const main = document.getElementById('main');
+    if (!main || document.querySelector('.ds-skip-link')) return;
+    const link = document.createElement('a');
+    link.className = 'ds-skip-link';
+    link.href = '#main';
+    link.textContent = 'Skip to main content';
+    link.addEventListener('click', (event) => { event.preventDefault(); main.focus(); });
+    document.body.prepend(link);
+  }
+
   function onReady() {
+    addSkipLink();
     initTheme();
     bindThemeButtons();
     highlightActiveNav();

@@ -1,0 +1,274 @@
+/* ==========================================================================
+   SWIFT Screening Connector · Design tokens
+   Source of truth: design-system/swift-screening-connector/MASTER.md
+   Load order on every page: bootstrap.min.css → tokens.css → style.css → theme.css → page CSS
+   All colour pairs verified for WCAG AA in both themes.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Inter";
+  src: url("../vendor/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ── Non-colour tokens ─────────────────────────────────────────────────── */
+:root {
+  --ds-font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Tahoma, sans-serif;
+  --ds-font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ds-fs-xs: 12px;
+  --ds-fs-sm: 13px;
+  --ds-fs-md: 14px;
+  --ds-fs-lg: 16px;
+  --ds-fs-xl: 20px;
+  --ds-fs-2xl: 24px;
+  --ds-fs-3xl: 30px;
+  --ds-lh-tight: 1.25;
+  --ds-lh: 1.5;
+  --ds-fw-regular: 400;
+  --ds-fw-medium: 500;
+  --ds-fw-semibold: 600;
+  --ds-fw-bold: 700;
+
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-space-10: 40px;
+  --ds-space-12: 48px;
+
+  --ds-radius-sm: 6px;
+  --ds-radius-md: 8px;
+  --ds-radius-lg: 12px;
+  --ds-radius-full: 999px;
+
+  --ds-dur-fast: 120ms;
+  --ds-dur: 180ms;
+  --ds-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --ds-control-h: 38px;
+  --ds-control-h-sm: 32px;
+  --ds-row-h: 44px;
+  --ds-content-max: 1280px;
+  --ds-sidebar-w: 268px;
+}
+
+/* ── Light theme ───────────────────────────────────────────────────────── */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --ds-canvas: #eef1f5;
+  --ds-surface: #f9fafb;
+  --ds-surface-sunken: #f2f4f7;
+  --ds-surface-hover: #eef2f7;
+  --ds-surface-raised: #fbfcfd;
+  --ds-border: #dce2ea;
+  --ds-border-strong: #c4ccd8;
+  --ds-border-control: #7a889c;
+
+  --ds-text: #17202c;
+  --ds-text-secondary: #334155;
+  --ds-text-muted: #4d5b6e;
+  --ds-text-subtle: #5b697c;
+
+  --ds-primary: #2a5bb8;
+  --ds-primary-hover: #234d9e;
+  --ds-on-primary: #ffffff;
+  --ds-primary-text: #2552a6;
+  --ds-primary-soft: #e4ebf7;
+  --ds-primary-soft-hover: #d6e1f3;
+  --ds-focus: #2a5bb8;
+  --ds-focus-glow: rgba(42, 91, 184, 0.22);
+
+  --ds-success: #1b6e45;
+  --ds-success-soft: #e3f1e8;
+  --ds-warning: #8a5100;
+  --ds-warning-soft: #fbefd8;
+  --ds-danger: #b0243b;
+  --ds-danger-soft: #f9e5e8;
+  --ds-on-danger: #ffffff;
+  --ds-neutral: #4d5b6e;
+  --ds-neutral-soft: #e7ebf0;
+
+  --ds-code-bg: #f2f4f7;
+  --ds-backdrop: rgba(15, 21, 30, 0.45);
+
+  --ds-shadow-1: 0 1px 2px rgba(23, 32, 44, 0.05), 0 1px 3px rgba(23, 32, 44, 0.04);
+  --ds-shadow-2: 0 4px 12px -2px rgba(23, 32, 44, 0.10), 0 2px 4px -2px rgba(23, 32, 44, 0.06);
+  --ds-shadow-3: 0 16px 40px -12px rgba(23, 32, 44, 0.28);
+
+  /* Sidebar: deep navy in both themes */
+  --ds-nav-bg: #14213a;
+  --ds-nav-bg-2: #172744;
+  --ds-nav-text: #c9d3e3;
+  --ds-nav-text-strong: #f4f6fa;
+  --ds-nav-muted: #94a3bc;
+  --ds-nav-line: rgba(255, 255, 255, 0.08);
+  --ds-nav-hover: rgba(255, 255, 255, 0.07);
+  --ds-nav-active: rgba(143, 180, 255, 0.16);
+  --ds-nav-accent: #8fb4ff;
+}
+
+/* ── Dark theme ────────────────────────────────────────────────────────── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ds-canvas: #0f151e;
+  --ds-surface: #161e29;
+  --ds-surface-sunken: #1b2532;
+  --ds-surface-hover: #1d2836;
+  --ds-surface-raised: #1a2330;
+  --ds-border: #2a3545;
+  --ds-border-strong: #364356;
+  --ds-border-control: #6a788c;
+
+  --ds-text: #e4e9f0;
+  --ds-text-secondary: #c5cedb;
+  --ds-text-muted: #a1adbe;
+  --ds-text-subtle: #909db0;
+
+  --ds-primary: #7aa5f5;
+  --ds-primary-hover: #94b8f8;
+  --ds-on-primary: #0b1424;
+  --ds-primary-text: #8fb4f7;
+  --ds-primary-soft: #1c2a42;
+  --ds-primary-soft-hover: #23344f;
+  --ds-focus: #8fb4f7;
+  --ds-focus-glow: rgba(122, 165, 245, 0.30);
+
+  --ds-success: #6cc596;
+  --ds-success-soft: #14291f;
+  --ds-warning: #e6b765;
+  --ds-warning-soft: #2d2414;
+  --ds-danger: #f2909e;
+  --ds-danger-soft: #311a20;
+  --ds-on-danger: #1a0b0f;
+  --ds-neutral: #a1adbe;
+  --ds-neutral-soft: #222c3a;
+
+  --ds-code-bg: #121a24;
+  --ds-backdrop: rgba(4, 7, 12, 0.6);
+
+  --ds-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ds-shadow-2: 0 6px 16px -4px rgba(0, 0, 0, 0.5);
+  --ds-shadow-3: 0 18px 44px -12px rgba(0, 0, 0, 0.7);
+
+  --ds-nav-bg: #0b111a;
+  --ds-nav-bg-2: #0e1621;
+  --ds-nav-text: #c3cddc;
+  --ds-nav-text-strong: #f1f4f8;
+  --ds-nav-muted: #8d9bb0;
+  --ds-nav-line: rgba(255, 255, 255, 0.07);
+  --ds-nav-hover: rgba(255, 255, 255, 0.06);
+  --ds-nav-active: rgba(143, 180, 255, 0.14);
+  --ds-nav-accent: #8fb4ff;
+}
+
+/* ── Legacy aliases ────────────────────────────────────────────────────────
+   Existing page CSS (style.css, settings.css, …) uses these names. They now
+   resolve to design-system tokens, so every screen picks up the palette
+   without renaming hundreds of rules. New CSS should use --ds-* directly.   */
+:root {
+  --ink: var(--ds-text);
+  --ink-secondary: var(--ds-text-secondary);
+  --muted: var(--ds-text-muted);
+  --muted-light: var(--ds-text-subtle);
+
+  --blue: var(--ds-primary);
+  --blue-hover: var(--ds-primary-hover);
+  --blue-subtle: var(--ds-primary-soft);
+  --blue-subtle-hover: var(--ds-primary-soft-hover);
+  --blue-glow: var(--ds-focus-glow);
+
+  --teal: var(--ds-success);
+  --teal-subtle: var(--ds-success-soft);
+  --amber: var(--ds-warning);
+  --amber-subtle: var(--ds-warning-soft);
+  --rose: var(--ds-danger);
+  --rose-subtle: var(--ds-danger-soft);
+
+  --line: var(--ds-border);
+  --line-strong: var(--ds-border-strong);
+  --line-subtle: var(--ds-surface-sunken);
+
+  --bg: var(--ds-canvas);
+  --surface: var(--ds-surface);
+  --surface-hover: var(--ds-surface-hover);
+  --surface-subtle: var(--ds-surface-sunken);
+
+  --card-shadow: var(--ds-shadow-1);
+  --card-shadow-hover: var(--ds-shadow-2);
+
+  --code-bg: var(--ds-code-bg);
+  --code-border: var(--ds-border);
+  --code-color: var(--ds-text);
+
+  --table-hover: var(--ds-surface-hover);
+  --pill-bg: var(--ds-surface-sunken);
+  --pill-active-bg: var(--ds-surface);
+
+  --sidebar-bg: var(--ds-nav-bg);
+  --sidebar-border: var(--ds-nav-line);
+  --sidebar-shadow: none;
+  --nav-hover-bg: var(--ds-nav-hover);
+
+  --nav-bg: var(--ds-nav-bg);
+  --nav-bg-2: var(--ds-nav-bg-2);
+  --nav-ink: var(--ds-nav-text);
+  --nav-ink-strong: var(--ds-nav-text-strong);
+  --nav-muted: var(--ds-nav-muted);
+  --nav-line: var(--ds-nav-line);
+  --nav-hover: var(--ds-nav-hover);
+  --nav-active: var(--ds-nav-active);
+  --nav-accent: var(--ds-nav-accent);
+}
+
+/* ── Bootstrap bridge ──────────────────────────────────────────────────────
+   workspace.js sets data-bs-theme on both <html> and <body>, so the bridge
+   is declared on every [data-bs-theme] element (later than bootstrap.min.css). */
+:root,
+[data-bs-theme] {
+  --bs-font-sans-serif: var(--ds-font-sans);
+  --bs-font-monospace: var(--ds-font-mono);
+  --bs-body-font-size: var(--ds-fs-md);
+  --bs-body-line-height: var(--ds-lh);
+  --bs-body-bg: var(--ds-canvas);
+  --bs-body-color: var(--ds-text);
+  --bs-emphasis-color: var(--ds-text);
+  --bs-secondary-color: var(--ds-text-muted);
+  --bs-tertiary-color: var(--ds-text-subtle);
+  --bs-secondary-bg: var(--ds-surface-sunken);
+  --bs-tertiary-bg: var(--ds-surface-sunken);
+  --bs-border-color: var(--ds-border);
+  --bs-border-color-translucent: var(--ds-border);
+  --bs-border-radius: var(--ds-radius-md);
+  --bs-border-radius-sm: var(--ds-radius-sm);
+  --bs-border-radius-lg: var(--ds-radius-lg);
+  --bs-link-color: var(--ds-primary-text);
+  --bs-link-color-rgb: 37, 82, 166;
+  --bs-link-hover-color: var(--ds-primary-hover);
+  --bs-heading-color: var(--ds-text);
+  --bs-code-color: var(--ds-primary-text);
+  --bs-focus-ring-color: var(--ds-focus-glow);
+  --bs-primary-text-emphasis: var(--ds-primary-text);
+  --bs-success-text-emphasis: var(--ds-success);
+  --bs-warning-text-emphasis: var(--ds-warning);
+  --bs-danger-text-emphasis: var(--ds-danger);
+  --bs-primary-bg-subtle: var(--ds-primary-soft);
+  --bs-success-bg-subtle: var(--ds-success-soft);
+  --bs-warning-bg-subtle: var(--ds-warning-soft);
+  --bs-danger-bg-subtle: var(--ds-danger-soft);
+}
+[data-theme="dark"],
+[data-theme="dark"] [data-bs-theme] {
+  --bs-link-color-rgb: 143, 180, 247;
+}
+
+/* ── Direction ─────────────────────────────────────────────────────────────
+   Multiplier for translateX() slide-ins so drawers/sidebar mirror in RTL. */
+:root { --ds-dir: 1; }
+[dir="rtl"] { --ds-dir: -1; }

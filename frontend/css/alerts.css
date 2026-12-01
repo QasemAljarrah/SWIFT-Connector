@@ -20,12 +20,12 @@
 .detection-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
   padding: 14px 18px; background: var(--band-bg); border-bottom: 1px solid var(--line);
-  border-left: 5px solid var(--band); list-style: none;
+  border-inline-start: 5px solid var(--band); list-style: none;
 }
 details.detection > .detection-head { cursor: pointer; }
 .detection-head::-webkit-details-marker { display: none; }
 details.detection > .detection-head::after {
-  content: "▾"; color: var(--muted); font-size: 13px; margin-left: -12px;
+  content: "▾"; color: var(--muted); font-size: 13px; margin-inline-start: -12px;
 }
 details.detection[open] > .detection-head::after { content: "▴"; }
 details.detection:not([open]) > .detection-head { border-bottom-color: transparent; }
@@ -94,7 +94,7 @@ details.detection:not([open]) > .detection-head { border-bottom-color: transpare
 .alert-chip-list { background: var(--blue-subtle, var(--surface-subtle)); color: var(--blue); border-color: transparent; }
 .alert-chip-pep { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); border-color: transparent; }
 
-.alert-side { display: grid; justify-items: end; gap: 4px; text-align: right; }
+.alert-side { display: grid; justify-items: end; gap: 4px; text-align: end; }
 .alert-entry { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .alert-toggle { font-size: 12px; font-weight: 650; color: var(--blue); white-space: nowrap; }
 .alert-toggle::after { content: " ▾"; }
@@ -109,7 +109,7 @@ details.detection:not([open]) > .detection-head { border-bottom-color: transpare
 
 @media (max-width: 640px) {
   .alert-head { grid-template-columns: auto 64px minmax(0, 1fr); }
-  .alert-side { grid-column: 2 / -1; grid-auto-flow: column; justify-content: start; justify-items: start; text-align: left; gap: 12px; }
+  .alert-side { grid-column: 2 / -1; grid-auto-flow: column; justify-content: start; justify-items: start; text-align: start; gap: 12px; }
   .detection-stat { min-width: 0; flex: 1 1 40%; }
   .alert-facts { grid-template-columns: 1fr; }
 }

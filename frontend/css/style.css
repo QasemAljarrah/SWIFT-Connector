@@ -3,81 +3,7 @@
    Sleek Collapsible Sidebar, Dark/Light Mode, Polished Components
    ========================================================================== */
 
-:root, [data-theme="light"] {
-  --ink: #0f172a;
-  --ink-secondary: #334155;
-  --muted: #64748b;
-  --muted-light: #94a3b8;
-  
-  --blue: #2563eb;
-  --blue-hover: #1d4ed8;
-  --blue-subtle: #eff6ff;
-  --blue-subtle-hover: #dbeafe;
-  --blue-glow: rgba(37, 99, 235, 0.25);
-  
-  --line: #e2e8f0;
-  --line-strong: #cbd5e1;
-  --line-subtle: #f1f5f9;
-  
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface-hover: #f8fafc;
-  --surface-subtle: #f8faff;
-  
-  --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
-  --card-shadow-hover: 0 10px 28px -4px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
-  
-  --code-bg: #f8fafc;
-  --code-border: #e2e8f0;
-  --code-color: #0f172a;
-  
-  --table-hover: #f1f5f9;
-  --pill-bg: #f1f5f9;
-  --pill-active-bg: #ffffff;
-  
-  --sidebar-bg: #ffffff;
-  --sidebar-border: #e2e8f0;
-  --sidebar-shadow: 4px 0 24px rgba(15, 23, 42, 0.04);
-  --nav-hover-bg: #f1f5f9;
-}
-
-[data-theme="dark"] {
-  --ink: #f8fafc;
-  --ink-secondary: #cbd5e1;
-  --muted: #94a3b8;
-  --muted-light: #64748b;
-  
-  --blue: #3b82f6;
-  --blue-hover: #60a5fa;
-  --blue-subtle: #1e293b;
-  --blue-subtle-hover: #293548;
-  --blue-glow: rgba(59, 130, 246, 0.35);
-  
-  --line: #1e293b;
-  --line-strong: #334155;
-  --line-subtle: #172033;
-  
-  --bg: #0a0e17;
-  --surface: #111827;
-  --surface-hover: #182235;
-  --surface-subtle: #141d2e;
-  
-  --card-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.4), 0 2px 6px -1px rgba(0, 0, 0, 0.3);
-  --card-shadow-hover: 0 10px 28px -4px rgba(0, 0, 0, 0.6), 0 4px 10px -2px rgba(0, 0, 0, 0.4);
-  
-  --code-bg: #0d131f;
-  --code-border: #1e293b;
-  --code-color: #e2e8f0;
-  
-  --table-hover: #172236;
-  --pill-bg: #0d131f;
-  --pill-active-bg: #2563eb;
-  
-  --sidebar-bg: #0d1322;
-  --sidebar-border: #1e293b;
-  --sidebar-shadow: 6px 0 32px rgba(0, 0, 0, 0.55);
-  --nav-hover-bg: #182235;
-}
+/* Colour variables now live in tokens.css (design system). */
 
 * {
   box-sizing: border-box;
@@ -94,7 +20,7 @@ body {
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   margin: 0;
   padding: 0;
-  transition: background-color 0.25s ease, color 0.25s ease, padding-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.25s ease, color 0.25s ease, padding-inline-start 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   min-height: 100vh;
 }
@@ -171,7 +97,7 @@ body {
   place-items: center;
   height: 28px;
   width: 28px;
-  margin-right: 12px;
+  margin-inline-end: 12px;
   border-radius: 50%;
   background: linear-gradient(135deg, #2563eb, #3b82f6);
   color: #ffffff;
@@ -209,7 +135,7 @@ body {
 }
 
 .form-select {
-  padding-right: 2.3rem;
+  padding-inline-end: 2.3rem;
 }
 
 .form-control:focus,
@@ -316,7 +242,7 @@ body {
   display: inline-block;
   width: 10px;
   height: 10px;
-  margin-right: 10px;
+  margin-inline-end: 10px;
   border-radius: 50%;
   background: #94a3b8;
   position: relative;
@@ -376,10 +302,10 @@ body {
    -------------------------------------------------------------------------- */
 .navbar {
   background: var(--sidebar-bg);
-  border-right: 1px solid var(--sidebar-border);
+  border-inline-end: 1px solid var(--sidebar-border);
   padding: 0;
   position: fixed;
-  inset: 0 auto 0 0;
+  inset-block: 0; inset-inline-start: 0;
   width: 268px;
   height: 100vh;
   z-index: 1030;
@@ -485,14 +411,14 @@ body {
   background: var(--blue-subtle);
   color: var(--blue);
   border-color: var(--blue);
-  transform: translateX(-2px);
+  transform: none;
 }
 
 /* Floating Sidebar Show / Expand Button */
 .sidebar-show-btn {
   position: fixed;
   top: 18px;
-  left: 18px;
+  inset-inline-start: 18px;
   z-index: 1040;
   width: 42px;
   height: 42px;
@@ -569,7 +495,7 @@ body {
 
 .navbar .btn {
   padding: 7px 10px;
-  text-align: left;
+  text-align: start;
   border: 1px solid transparent;
   border-radius: 8px;
   color: var(--ink-secondary);
@@ -590,7 +516,7 @@ body {
   background: var(--nav-hover-bg);
   color: var(--blue);
   border-color: var(--line-subtle);
-  transform: translateX(3px);
+  transform: none;
 }
 
 .nav-btn-icon {
@@ -631,7 +557,7 @@ body {
 .navbar .btn.nav-current::before {
   content: "";
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 7px;
   bottom: 7px;
   width: 3.5px;
@@ -760,18 +686,18 @@ body {
 }
 
 body {
-  padding-left: 288px;
+  padding-inline-start: 288px;
 }
 
 /* When collapsed */
 body.sidebar-collapsed,
 html.sidebar-collapsed body {
-  padding-left: 0 !important;
+  padding-inline-start: 0 !important;
 }
 
 body.sidebar-collapsed .navbar,
 html.sidebar-collapsed .navbar {
-  transform: translateX(-280px) !important;
+  transform: translateX(calc(-280px * var(--ds-dir, 1))) !important;
 }
 
 body.sidebar-collapsed .sidebar-show-btn,
@@ -781,12 +707,12 @@ html.sidebar-collapsed .sidebar-show-btn {
 
 @media (max-width: 991.98px) {
   body {
-    padding-left: 0 !important;
+    padding-inline-start: 0 !important;
   }
   .navbar {
     width: 268px;
     z-index: 1040;
-    transform: translateX(-280px);
+    transform: translateX(calc(-280px * var(--ds-dir, 1)));
   }
   body:not(.sidebar-collapsed) .navbar {
     transform: translateX(0) !important;
@@ -833,7 +759,7 @@ html.sidebar-collapsed .sidebar-show-btn {
 .mt-field-selector {
   max-height: 660px;
   overflow-y: auto;
-  padding-right: 6px;
+  padding-inline-end: 6px;
 }
 
 .checklist-box {
@@ -980,7 +906,7 @@ html.sidebar-collapsed .sidebar-show-btn {
   align-items: center;
   gap: 10px;
   width: 100%;
-  text-align: left;
+  text-align: start;
   border: 1.5px solid transparent;
   background: var(--surface);
   border-radius: 10px;
@@ -1144,7 +1070,7 @@ html.sidebar-collapsed .sidebar-show-btn {
 .detection-meta {
   color: var(--muted);
   font-size: 12px;
-  text-align: right;
+  text-align: end;
 }
 
 .detection-detail {
@@ -1344,7 +1270,7 @@ html.sidebar-collapsed .sidebar-show-btn {
   border-radius: 16px;
   border: 1px solid var(--line);
   background: var(--surface);
-  text-align: left;
+  text-align: start;
   position: relative;
   overflow: hidden;
   box-shadow: var(--card-shadow);
@@ -1354,7 +1280,7 @@ html.sidebar-collapsed .sidebar-show-btn {
 .cr-kpi::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0; inset-inline-start: 0;
   width: 5px;
   background: #94a3b8;
 }
@@ -1423,7 +1349,7 @@ html.sidebar-collapsed .sidebar-show-btn {
   align-items: center;
   gap: 18px;
   width: 100%;
-  text-align: left;
+  text-align: start;
   padding: 16px 20px 16px 24px;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -1437,7 +1363,7 @@ html.sidebar-collapsed .sidebar-show-btn {
 .cr-result::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0; inset-inline-start: 0;
   width: 5px;
   background: #cbd5e1;
 }
@@ -1664,7 +1590,7 @@ html.sidebar-collapsed .sidebar-show-btn {
 .cr-score {
   display: grid;
   gap: 6px;
-  text-align: right;
+  text-align: end;
 }
 
 .cr-score-value {
@@ -1735,12 +1661,12 @@ html.sidebar-collapsed .sidebar-show-btn {
 .cr-drawer-panel {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   height: 100%;
   width: min(740px, 100%);
   background: var(--bg);
   box-shadow: -20px 0 60px rgba(0, 0, 0, 0.25);
-  transform: translateX(100%);
+  transform: translateX(calc(100% * var(--ds-dir, 1)));
   transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   flex-direction: column;
@@ -1782,7 +1708,7 @@ html.sidebar-collapsed .sidebar-show-btn {
 .cr-drawer-hero::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0; inset-inline-start: 0;
   width: 5px;
   background: #cbd5e1;
 }
@@ -1850,7 +1776,7 @@ html.sidebar-collapsed .sidebar-show-btn {
   list-style: none;
   margin: 0;
   padding: 0 0 0 20px;
-  border-left: 2px solid var(--line);
+  border-inline-start: 2px solid var(--line);
 }
 
 .cr-timeline li {
@@ -1863,7 +1789,7 @@ html.sidebar-collapsed .sidebar-show-btn {
 .cr-timeline li::before {
   content: "";
   position: absolute;
-  left: -27px;
+  inset-inline-start: -27px;
   top: 4px;
   width: 12px;
   height: 12px;
@@ -1969,7 +1895,7 @@ body.cr-no-scroll {
 .risk-kpi::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0; inset-inline-start: 0;
   width: 5px;
   background: #94a3b8;
 }
@@ -2061,8 +1987,8 @@ body.cr-no-scroll {
   box-shadow: var(--card-shadow-hover);
 }
 
-.risk-card-black { border-left: 5px solid #dc2626; }
-.risk-card-grey { border-left: 5px solid #d97706; }
+.risk-card-black { border-inline-start: 5px solid #dc2626; }
+.risk-card-grey { border-inline-start: 5px solid #d97706; }
 
 .risk-card-head {
   display: flex;
@@ -2216,7 +2142,7 @@ body.cr-no-scroll {
   border: 1px solid var(--bs-border-color);
 }
 .matcher-hero h1 { font-weight: 700; letter-spacing: -.035em; }
-.matcher-status-card { border-left: 4px solid var(--bs-primary); }
+.matcher-status-card { border-inline-start: 4px solid var(--bs-primary); }
 .matcher-status-card .connection-line { align-items: center; gap: 1rem; }
 .matcher-status-card #connection-button { min-width: 190px; }
 .matcher-config-card { padding: clamp(1rem, 2.5vw, 1.75rem); }
@@ -2230,7 +2156,7 @@ body.cr-no-scroll {
 @media (max-width: 767.98px) {
   .cr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cr-detection-head { grid-template-columns: auto 1fr; }
-  .cr-score { grid-column: 1 / -1; text-align: left; }
+  .cr-score { grid-column: 1 / -1; text-align: start; }
   .cr-result { flex-direction: column; align-items: stretch; }
   .cr-result-side { flex-direction: row; justify-content: space-between; }
   

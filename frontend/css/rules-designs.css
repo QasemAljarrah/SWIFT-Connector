@@ -73,7 +73,7 @@
 #panel-rules[data-design="classic"] .cc-type-code { font-size: 12.5px; }
 #panel-rules[data-design="classic"] .cc-type-title { font-size: 12.5px; line-height: 1.45; }
 #panel-rules[data-design="classic"] .cc-type.active { border-color: var(--rc-on-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 10%, transparent); }
-#panel-rules[data-design="classic"] .cc-type.is-on { border-left-color: var(--rc-ok); }
+#panel-rules[data-design="classic"] .cc-type.is-on { border-inline-start-color: var(--rc-ok); }
 #panel-rules[data-design="classic"] .cc-editor { padding: 24px 26px; }
 #panel-rules[data-design="classic"] .cc-fieldpick { gap: 10px; }
 #panel-rules[data-design="classic"] .cc-fieldpick label { padding: 13px 14px; row-gap: 4px; }
@@ -97,7 +97,7 @@
 #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-title { display: none; }
 #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-code { font-size: 12.5px; color: var(--rc-text); }
 #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type:hover { background: var(--rc-hover); }
-#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type.is-on { border-left: 0; padding-left: 10px; }
+#panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type.is-on { border-inline-start: 0; padding-inline-start: 10px; }
 #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type.is-on .cc-type-code { color: var(--rc-ok); }
 #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type.active { background: var(--rc-on); box-shadow: inset 3px 0 0 var(--rc-accent); }
 #panel-rules:is([data-design="ledger"], [data-design="split"]) .cc-type-state { border-radius: 4px; padding: 1px 7px; font-size: 11px; }
@@ -159,7 +159,7 @@
 #panel-rules[data-design="ledger"] .cc-fieldpick label:nth-child(even):not(:has(input:checked)):hover { background: var(--rc-hover); }
 @media (max-width: 991.98px) {
   #panel-rules[data-design="ledger"] .cc-rules { grid-template-columns: 1fr; }
-  #panel-rules[data-design="ledger"] .cc-types { border-right: 0; border-bottom: 1px solid var(--rc-rule); }
+  #panel-rules[data-design="ledger"] .cc-types { border-inline-end: 0; border-bottom: 1px solid var(--rc-rule); }
 }
 
 
@@ -170,7 +170,7 @@
 #panel-rules[data-design="split"] .cc-types {
   display: grid; grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
   grid-template-areas: "label label" "cat search" "hint hint" "list list"; column-gap: 12px;
-  padding: 16px 18px; border-right: 0; border-bottom: 1px solid var(--rc-rule); background: var(--rc-surface);
+  padding: 16px 18px; border-inline-end: 0; border-bottom: 1px solid var(--rc-rule); background: var(--rc-surface);
 }
 #panel-rules[data-design="split"] .cc-types-label { grid-area: label; }
 #panel-rules[data-design="split"] #type-category { grid-area: cat; }
@@ -179,11 +179,11 @@
 #panel-rules[data-design="split"] .cc-type-list {
   grid-area: list; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   max-height: 230px; margin: 4px 0 0; padding: 0; border-radius: 6px;
-  border-top: 1px solid var(--rc-rule); border-left: 1px solid var(--rc-rule);
+  border-top: 1px solid var(--rc-rule); border-inline-start: 1px solid var(--rc-rule);
 }
-#panel-rules[data-design="split"] .cc-type-group-title { grid-column: 1 / -1; position: static; padding: 10px 10px 6px; background: var(--rc-surface); border-right: 1px solid var(--rc-rule); border-bottom: 1px solid var(--rc-rule); }
+#panel-rules[data-design="split"] .cc-type-group-title { grid-column: 1 / -1; position: static; padding: 10px 10px 6px; background: var(--rc-surface); border-inline-end: 1px solid var(--rc-rule); border-bottom: 1px solid var(--rc-rule); }
 #panel-rules[data-design="split"] .cc-type-empty { grid-column: 1 / -1; }
-#panel-rules[data-design="split"] .cc-type { border-right: 1px solid var(--rc-rule); border-bottom: 1px solid var(--rc-rule); background: var(--rc-row); }
+#panel-rules[data-design="split"] .cc-type { border-inline-end: 1px solid var(--rc-rule); border-bottom: 1px solid var(--rc-rule); background: var(--rc-row); }
 #panel-rules[data-design="split"] .cc-fieldpick { columns: 2 320px; column-gap: 0; column-rule: 1px solid var(--rc-rule); }
 #panel-rules[data-design="split"] .cc-fieldpick label { break-inside: avoid; grid-template-columns: 30px 96px minmax(0, 1fr) auto; grid-template-areas: "num tag name check"; padding: 10px 18px; }
 @media (max-width: 767.98px) {

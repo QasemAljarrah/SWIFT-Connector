@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Database records - SWIFT Screening Connector</title>
-<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/style.css?v=10" rel="stylesheet"><link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">  <script>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=1" rel="stylesheet"><link href="/static/css/style.css?v=11" rel="stylesheet"><link href="/static/css/theme.css?v=2" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">  <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
@@ -101,9 +101,9 @@
     </div>
   </div>
 </div></nav>
-<main class="container dashboard-shell"><header class="mb-4"><p class="eyebrow"><span data-tech>POSTGRESQL RECORDS</span><span data-nontech>MESSAGE RECORDS</span></p><h1>SWIFT message database</h1><p class="muted">Browse saved original messages, parsed fields, screening requests, detections, and processing events.</p></header>
+<main id="main" tabindex="-1" class="container dashboard-shell"><header class="mb-4"><p class="eyebrow"><span data-tech>POSTGRESQL RECORDS</span><span data-nontech>MESSAGE RECORDS</span></p><h1>SWIFT message database</h1><p class="muted">Browse saved original messages, parsed fields, screening requests, detections, and processing events.</p></header>
 <section class="info-card mb-3" data-tech><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><span class="connection-dot" id="database-dot"></span><strong id="database-status">Checking PostgreSQL...</strong></div><button class="btn btn-outline-primary btn-sm" id="refresh-button">Refresh data</button></div><div class="mt-3"><div class="small muted">Configured connection string (password masked)</div><code id="database-connection">Loading...</code></div><div class="small muted mt-1" id="database-location"></div></section>
 <div id="page-message" class="alert d-none" role="status"></div>
 <div class="row g-3"><section class="col-lg-5"><div class="info-card"><div class="section-heading"><div><p class="eyebrow mb-1">SAVED MESSAGES</p><h2 class="h5 mb-0">Message records</h2></div><span class="badge text-bg-light" id="record-count">0</span></div><div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>ID / Reference</th><th>Type</th><th>Latest</th><th>Fields</th></tr></thead><tbody id="message-list"><tr><td colspan="4" class="muted">Loading records...</td></tr></tbody></table></div><div class="d-flex justify-content-between align-items-center"><button class="btn btn-outline-secondary btn-sm" id="previous-page" disabled>Previous</button><small class="muted" id="page-label"></small><button class="btn btn-outline-secondary btn-sm" id="next-page" disabled>Next</button></div></div></section>
 <section class="col-lg-7"><div class="info-card" id="record-placeholder"><h2 class="h5">Record details</h2><p class="muted mb-0">Select a saved message to see its original SWIFT text and all stored screening data.</p></div><div id="record-detail" class="d-none"></div></section></div>
-</main><script src="/static/js/database.js?v=20261123-cv"></script><script src="/static/js/workspace.js?v=16"></script></body></html>
+</main><script src="/static/js/database.js?v=20261123-cv"></script><script src="/static/js/workspace.js?v=17"></script></body></html>

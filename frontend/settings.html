@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>System Monitor - SWIFT Screening Connector</title>
-  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
-  <link href="/static/css/style.css?v=10" rel="stylesheet">
-  <link href="/static/css/theme.css?v=1" rel="stylesheet"><link href="/static/css/auth.css?v=4" rel="stylesheet">
-  <link href="/static/css/settings.css?v=24" rel="stylesheet">
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=1" rel="stylesheet">
+  <link href="/static/css/style.css?v=11" rel="stylesheet">
+  <link href="/static/css/theme.css?v=2" rel="stylesheet"><link href="/static/css/auth.css?v=5" rel="stylesheet">
+  <link href="/static/css/settings.css?v=25" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -108,7 +108,7 @@
   </div>
 </div></nav>
 
-<main class="container dashboard-shell cc-shell cc-monitor">
+<main id="main" tabindex="-1" class="container dashboard-shell cc-shell cc-monitor">
   <header class="cc-hero">
     <div>
       <p class="eyebrow">Control Center</p>
@@ -262,6 +262,6 @@
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
 <script src="/static/js/control-center.js?v=11"></script>
-<script src="/static/js/workspace.js?v=16"></script>
+<script src="/static/js/workspace.js?v=17"></script>
 </body>
 </html>

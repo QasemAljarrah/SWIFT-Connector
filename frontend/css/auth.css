@@ -5,7 +5,7 @@
 
 /* ── Sign-in page ───────────────────────────────────────────────────────── */
 body.auth-page {
-  padding-left: 0 !important;
+  padding-inline-start: 0 !important;
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -55,7 +55,7 @@ body.auth-page {
 
 .auth-main { display: flex; align-items: center; justify-content: center; padding: 40px 24px; position: relative; }
 .auth-theme {
-  position: absolute; top: 20px; right: 24px;
+  position: absolute; top: 20px; inset-inline-end: 24px;
   display: inline-flex; gap: 2px; padding: 3px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
 }
@@ -71,9 +71,9 @@ body.auth-page {
 .auth-card .form-label { font-size: 12.5px; font-weight: 650; color: var(--ink-secondary); margin-bottom: 6px; }
 .auth-card .form-control { padding: 0.72rem 0.9rem; font-size: 14px; background: var(--surface); color: var(--ink); }
 .auth-field { position: relative; }
-.auth-field .form-control { padding-right: 44px; }
+.auth-field .form-control { padding-inline-end: 44px; }
 .auth-reveal {
-  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%);
   border: 0; background: transparent; color: var(--muted);
   width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
 }
@@ -86,7 +86,7 @@ body.auth-page {
 
 .spinner {
   width: 15px; height: 15px; border-radius: 50%;
-  border: 2px solid currentColor; border-right-color: transparent;
+  border: 2px solid currentColor; border-inline-end-color: transparent;
   animation: spin 0.7s linear infinite; display: inline-block;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -139,8 +139,8 @@ body.auth-page {
 .um-stat-value { font-size: 24px; font-weight: 760; color: var(--ink); letter-spacing: -0.02em; margin-top: 2px; }
 .um-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .um-search { position: relative; flex: 1 1 260px; max-width: 360px; }
-.um-search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.um-search .form-control { padding-left: 34px; }
+.um-search svg { position: absolute; inset-inline-start: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.um-search .form-control { padding-inline-start: 34px; }
 .um-filter { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 10px; }
 .um-filter button { border: 0; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 7px; }
 .um-filter button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(13, 27, 46, 0.08); }
@@ -177,7 +177,7 @@ body.auth-page {
 .role-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .role-option {
   border: 1px solid var(--line-strong); border-radius: 11px; padding: 11px 12px;
-  background: var(--surface); cursor: pointer; text-align: left; color: var(--ink);
+  background: var(--surface); cursor: pointer; text-align: start; color: var(--ink);
 }
 .role-option strong { display: block; font-size: 13.5px; }
 .role-option span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -197,9 +197,9 @@ body.auth-page {
 }
 .ui-overlay.open { opacity: 1; pointer-events: auto; }
 .ui-drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 1070;
+  position: fixed; top: 0; inset-inline-end: 0; bottom: 0; z-index: 1070;
   width: min(520px, 100vw); background: var(--surface); color: var(--ink);
-  border-left: 1px solid var(--line); box-shadow: -18px 0 40px -20px rgba(8, 14, 25, 0.45);
+  border-inline-start: 1px solid var(--line); box-shadow: -18px 0 40px -20px rgba(8, 14, 25, 0.45);
   display: flex; flex-direction: column;
   transform: translateX(100%); transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -233,7 +233,7 @@ body.auth-page {
 .ui-modal-foot { padding: 0 20px 18px; display: flex; justify-content: flex-end; gap: 8px; }
 
 /* ── Toasts ─────────────────────────────────────────────────────────────── */
-.ui-toasts { position: fixed; right: 20px; bottom: 20px; z-index: 1090; display: grid; gap: 8px; max-width: min(380px, calc(100vw - 40px)); }
+.ui-toasts { position: fixed; inset-inline-end: 20px; bottom: 20px; z-index: 1090; display: grid; gap: 8px; max-width: min(380px, calc(100vw - 40px)); }
 .ui-toast {
   display: flex; gap: 10px; align-items: flex-start;
   padding: 11px 14px; border-radius: 11px; font-size: 13.5px;
