@@ -14,7 +14,7 @@
       t = t || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
       document.documentElement.setAttribute('data-bs-theme', t);
-      document.documentElement.setAttribute('data-style', localStorage.getItem('swift_style') || 'modern');
+      document.documentElement.setAttribute('data-style', 'modern');
     })();
   </script>
 </head>

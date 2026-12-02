@@ -13,7 +13,7 @@
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
       document.documentElement.setAttribute('data-bs-theme', t);
-      document.documentElement.setAttribute('data-style', localStorage.getItem('swift_style') || 'modern');
+      document.documentElement.setAttribute('data-style', 'modern');
       if (localStorage.getItem('swift_sidebar_state') === 'collapsed') {
         document.documentElement.classList.add('sidebar-collapsed');
         document.addEventListener('DOMContentLoaded', function(){ document.body.classList.add('sidebar-collapsed'); });
@@ -415,6 +415,6 @@
 <script src="/static/js/cc-core.js?v=11"></script>
 <script src="/static/js/country-detect.js?v=5"></script>
 <script src="/static/js/swift-config.js?v=view1"></script>
-<script src="/static/js/workspace.js?v=22"></script>
+<script src="/static/js/workspace.js?v=23"></script>
 </body>
 </html>

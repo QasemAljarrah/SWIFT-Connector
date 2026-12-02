@@ -616,12 +616,6 @@
     return wrap;
   }
 
-  function addDesignPicker() {
-    const box = document.querySelector('.sidebar-theme-toggle');
-    if (!box || box.querySelector('[data-design-select]')) return;
-    box.append(designControl());
-  }
-
   // Skip link: lets keyboard users jump past the sidebar to the page content.
   function addSkipLink() {
     const main = document.getElementById('main');
@@ -636,7 +630,10 @@
 
   function onReady() {
     addSkipLink();
-    addDesignPicker();
+    // One design for the whole app: Modern. (The design style picker was removed; an older
+    // saved choice is cleared so every page looks the same.)
+    try { localStorage.removeItem(DESIGN_KEY); } catch (_) { /* nothing saved */ }
+    document.documentElement.setAttribute('data-style', 'modern');
     initTheme();
     bindThemeButtons();
     highlightActiveNav();
