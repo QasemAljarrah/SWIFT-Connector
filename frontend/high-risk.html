@@ -96,9 +96,7 @@
 <main id="main" tabindex="-1" class="container dashboard-shell cc-shell rs-shell rs-one">
   <header class="cc-hero">
     <div>
-      <p class="eyebrow">Intelligence &amp; data</p>
       <h1>High Risk Countries</h1>
-      <p class="muted">The risk country list and how it is kept up to date. Country detection settings are in SWIFT Configuration.</p>
     </div>
     <span class="cc-live-pill" id="rs-state" data-state="off"><span class="status-pulse-dot"></span><span id="rs-state-text">Off</span></span>
   </header>
@@ -177,7 +175,6 @@
     <header class="cc-section-head">
       <div>
         <h2>Keep the list up to date</h2>
-        <small class="muted">At the chosen time the FATF lists are downloaded and the countries below are added, updated or removed. Nothing changes if a source cannot be read.</small>
       </div>
       <div class="form-check form-switch ox-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="rs-enabled">
@@ -191,7 +188,8 @@
     </div>
     <label class="cc-inline-check rs-sanctions-check">
       <input class="form-check-input" type="checkbox" id="rs-sanctions">
-      <span><strong>Also fill in sanctions</strong> <small class="muted">Shows which of UN, OFAC, EU and UK have a sanctions programme for each country (from their official websites).</small></span>
+      <span><strong>Also fill in sanctions</strong> <small class="muted">UN, OFAC, EU and UK</small></span>
+      <span><strong>Also fill in sanctions</strong></span>
     </label>
     <div class="row g-3 mt-1">
       <div class="col-sm-6 col-md-3">
@@ -435,7 +433,7 @@
   <!-- Runs -->
   <section class="cc-section info-card" id="rl-runs-card">
     <header class="cc-section-head">
-      <div><h2>Updates</h2><small class="muted">Open an update to see each source's download and the countries it changed.</small></div>
+      <div><h2>Updates</h2></div>
       <div class="cc-period ox-filter" role="group" aria-label="Show updates" id="rl-run-filter">
         <button type="button" data-filter="" aria-checked="true">All</button>
         <button type="button" data-filter="OK" aria-checked="false">Succeeded</button>

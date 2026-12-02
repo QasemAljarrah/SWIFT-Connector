@@ -96,7 +96,6 @@
 <main id="main" tabindex="-1" class="container dashboard-shell cc-shell">
   <header class="cc-hero">
     <div>
-      <p class="eyebrow">System</p>
       <h1>System configuration</h1>
     </div>
     <a class="btn btn-outline-primary cc-run-checks" href="/configuration">Back to System monitor</a>
@@ -132,7 +131,6 @@
       <section id="panel-api" class="cc-panel cc-api" role="tabpanel" aria-labelledby="tab-api" tabindex="-1" hidden>
         <div class="cc-route info-card">
           <div class="cc-route-intro">
-            <p class="cc-section-num">API Connectivity</p>
             <h2>Upstream screening connections</h2>
           </div>
           <div class="cc-route-cards" role="tablist" aria-label="Connection profile">
@@ -152,7 +150,6 @@
       <section id="panel-engine" class="cc-section info-card" data-section="engine" data-api-pane="engine" role="tabpanel" aria-labelledby="route-engine">
         <header class="cc-section-head">
           <div>
-            <p class="cc-section-num">Profile 1 · Name-matching engine</p>
             <h2>Matcher REST endpoint</h2>
             <p class="ap-engine-note" id="engine-auth-note" hidden>The live route is the <a href="#authapi">Token-secured API</a>. This matcher is not called until that route is switched off.</p>
           </div>
@@ -191,7 +188,6 @@
       <section id="panel-authapi" class="cc-section info-card" data-section="authapi" data-api-pane="authapi" role="tabpanel" aria-labelledby="route-authapi" hidden>
         <header class="cc-section-head">
           <div>
-            <p class="cc-section-num">Profile 2 · Token-secured API · administrators only</p>
             <h2>Token-protected screening API</h2>
           </div>
           <div class="ap-mode">
@@ -251,7 +247,6 @@
       <section id="panel-database" class="cc-section cc-panel info-card" data-section="database" role="tabpanel" aria-labelledby="tab-database" tabindex="-1" hidden>
         <header class="cc-section-head">
           <div>
-            <p class="cc-section-num">Database</p>
             <h2>Data store connection</h2>
           </div>
           <span class="cc-chip" id="database-chip">Checking…</span>
@@ -399,7 +394,6 @@
         <section class="cc-section info-card" id="gw-settings" data-gw-pane="settings" data-section="sftp" hidden>
         <header class="cc-section-head">
           <div>
-            <p class="cc-section-num">Secure Transfer Gateway · SFTP / SSH-2</p>
             <h2>Encrypted message transport between SWIFT and core banking</h2>
           </div>
           <div class="form-check form-switch cc-switch-lg">
@@ -540,7 +534,6 @@
     <header class="cc-section-head">
       <div>
         <h2>Automatic sending</h2>
-        <small class="muted">Each message with a possible match is inserted into Oracle as soon as its screening finishes: one customer row and all of its matches.</small>
       </div>
       <div class="form-check form-switch ox-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="ox-enabled">
@@ -621,7 +614,6 @@
     <header class="cc-section-head">
       <div>
         <h2>Fixed values</h2>
-        <small class="muted">Used in every row. The other columns are filled from the screening result.</small>
       </div>
     </header>
     <div class="row g-3">
@@ -733,7 +725,6 @@
     <header class="cc-section-head">
       <div>
         <h2>Statements</h2>
-        <small class="muted">Run in this order for every result, as one transaction.</small>
       </div>
     </header>
     <p class="form-text mt-0 mb-3">Edit any statement. Click a value to insert it at the cursor; it is filled in for every row. Leave a statement unchanged to keep it in step with the table names above.</p>
@@ -788,7 +779,6 @@
     <header class="cc-section-head">
       <div>
         <h2>Decision from BankBI</h2>
-        <small class="muted">Held messages are released or blocked from the FINAL_STATUS set in BankBI, checked at the interval above. Case Results only shows them for viewing and audit.</small>
       </div>
       <div class="form-check form-switch ox-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="ox-decision-enabled">

@@ -190,7 +190,7 @@ function renderWarnings(warnings) {
 }
 
 // ── Activity chart: day / week / month / custom ─────────────────────────────
-const PERIOD_TITLES = { day: 'Last 24 hours', week: 'Last 7 days', month: 'Last 30 days' };
+const PERIOD_TITLES = { day: 'Activity · last 24 hours', week: 'Activity · last 7 days', month: 'Activity · last 30 days' };
 
 function bucketLabel(stamp, bucket, long = false) {
   const date = new Date(stamp * 1000);
