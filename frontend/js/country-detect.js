@@ -146,10 +146,6 @@ async function loadCountry() {
   country.config = data.config;
   country.overview = data.overview;
   country.storage = data.storage;
-  // Where the settings are kept is shown only when it is a problem.
-  $('country-chip').hidden = !data.error && data.storage === 'database';
-  if (data.error) setChip('country-chip', 'Reference data unavailable', 'bad');
-  else if (data.storage !== 'database') setChip('country-chip', 'Saved to a local file: the database is unavailable', 'warn');
   if (data.error) setMsg('country', data.error, 'err');
   renderCountryStats();
   writeCountryForm(country.config);
@@ -163,8 +159,6 @@ async function saveCountry() {
     const result = await send('/api/country-detection', 'POST', readCountryForm());
     country.config = result.config;
     country.storage = result.storage;
-    $('country-chip').hidden = result.storage === 'database';
-    if (result.storage !== 'database') setChip('country-chip', 'Saved to a local file: the database is unavailable', 'warn');
     markSaved('country');
     setMsg('country', 'Saved. New messages use these settings straight away.', 'ok');
   } catch (error) { setMsg('country', error.message, 'err'); throw error; }
@@ -311,8 +305,6 @@ async function loadRecent() {
 renderSourcePills();
 (async function initCountry() {
   try { await loadCountry(); } catch (error) {
-    $('country-chip').hidden = false;
-    setChip('country-chip', 'Unavailable', 'bad');
     setMsg('country', `Could not load: ${error.message}`, 'err');
   }
   loadAliases();

@@ -614,12 +614,8 @@ async function saveRules() {
   } catch (error) { setMsg('rules', error.message, 'err'); throw error; }
 }
 
-// Where the settings are kept: shown only when it is a problem (the database could not be used).
-function showStorage(storage) {
-  const chip = $('rules-chip');
-  chip.hidden = storage === 'database';
-  if (!chip.hidden) setChip('rules-chip', 'Saved to a local file: the database is unavailable', 'warn');
-}
+// Storage / connection status is shown only on System Configuration and the System monitor.
+function showStorage() {}
 
 // The rules section always uses the Table · data grid design (css/rules-designs.css).
 $('panel-rules').dataset.design = 'table';
