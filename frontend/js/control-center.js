@@ -440,12 +440,9 @@ function setLive(on) {
   monitor.timer = monitor.live ? setInterval(() => { if (!document.hidden) refresh(); }, seconds * 1000) : null;
   $('live-pill').dataset.state = monitor.live ? 'on' : 'off';
   $('live-text').textContent = manual ? 'Manual refresh' : monitor.live ? `Live · ${REFRESH_TEXT[seconds]}` : 'Paused';
-  $('live-toggle').hidden = manual;
-  $('live-toggle').textContent = monitor.live ? 'Pause' : 'Resume';
 }
 
 $('run-checks').addEventListener('click', event => withBusy(event.currentTarget, refresh));
-$('live-toggle').addEventListener('click', () => setLive(!monitor.live));
 document.addEventListener('visibilitychange', () => {
   const seconds = monitor.prefs.refresh_seconds;
   if (!document.hidden && monitor.live && monitor.lastRun && Date.now() - monitor.lastRun > seconds * 1000) refresh();
