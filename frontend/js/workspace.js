@@ -185,6 +185,22 @@
     return letters.toUpperCase();
   }
 
+  // Avatar colour picked from the user name: the same person always gets the same colour.
+  // Every colour keeps white initials readable (contrast 4.5:1 or more).
+  const AVATAR_COLORS = ['#2a5bb8', '#0f766e', '#7c3aed', '#b45309', '#be123c', '#0e7490', '#4d7c0f', '#a21caf', '#475569', '#1d4ed8'];
+  function avatarColor(name) {
+    let hash = 0;
+    for (const ch of String(name || '').toLowerCase()) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  }
+  function paintAvatar(node, name, key) {
+    node.textContent = initials(name);
+    node.style.background = avatarColor(key || name);
+    node.style.color = '#ffffff';
+    node.setAttribute('aria-hidden', 'true');
+    return node;
+  }
+
   function svgIcon(path, size) {
     const s = size || 16;
     return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
@@ -269,7 +285,7 @@
     card.className = 'sidebar-account';
     const avatar = document.createElement('span');
     avatar.className = 'sidebar-avatar';
-    avatar.textContent = initials(me.display_name || me.username);
+    paintAvatar(avatar, me.display_name || me.username, me.username);
     const text = document.createElement('div');
     text.className = 'sidebar-account-text';
     const name = document.createElement('div');
@@ -563,7 +579,7 @@
   }
 
   // Shared helpers for page scripts.
-  window.SwiftUI = { csrfToken, toast, initials, svgIcon, techView, setDesign, designControl };
+  window.SwiftUI = { csrfToken, toast, initials, avatarColor, paintAvatar, svgIcon, techView, setDesign, designControl };
 
   // ── 9. Run Initializers ─────────────────────────────────────────────────────
   initTheme();

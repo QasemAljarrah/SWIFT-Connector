@@ -134,7 +134,7 @@
 
       const who = el('td');
       const box = el('div', 'um-user');
-      const avatar = el('span', 'sidebar-avatar', ui.initials(user.display_name || user.username));
+      const avatar = ui.paintAvatar(el('span', 'sidebar-avatar'), user.display_name || user.username, user.username);
       const text = el('div');
       const name = el('div', 'um-user-name', user.display_name || user.username);
       if (user.user_id === state.currentUserId) {
