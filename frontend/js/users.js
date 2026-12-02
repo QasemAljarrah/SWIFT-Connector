@@ -14,7 +14,9 @@
     search: '',
     editing: null,      // user object being edited, or null when creating
     role: 'user',
-    permissions: new Set()
+    permissions: new Set(),
+    areas: [],
+    presets: []
   };
 
   const EVENT_LABELS = {
@@ -148,10 +150,9 @@
       role.appendChild(el('span', 'role-badge ' + user.role, user.role === 'admin' ? 'Administrator' : 'Standard user'));
 
       const access = el('td', 'um-hide-sm');
-      const regular = state.catalog.filter((perm) => !isFormat(perm));
-      const count = (user.permissions || []).filter((key) => regular.some((perm) => perm.key === key)).length;
-      access.appendChild(el('span', 'um-perm-count',
-        user.role === 'admin' ? 'Full access' : count + ' of ' + regular.length + ' permissions'));
+      const preset = user.role === 'admin' ? null : matchingPreset(user.permissions || []);
+      access.appendChild(el('span', 'um-perm-count' + (preset ? ' um-profile' : ''),
+        user.role === 'admin' ? 'Full access' : preset ? preset.label : 'Custom access'));
       access.appendChild(el('span', 'um-format-badge', formatLabel(user.permissions || [])));
 
       const status = el('td');
@@ -213,54 +214,84 @@
   }
 
   // ── Permission checklist ───────────────────────────────────────────────────
-  const REQUIRES = { 'cases.decide': 'cases.view', 'risk.manage': 'risk.view', 'bic.manage': 'bic.view' };
+  // ── Access editor: profile, access by area, message formats, summary ──────
+  // Areas, levels and profiles come from the server (/api/permissions), so the page and the
+  // server checks always agree. state.permissions stays the single source of truth.
   const FORMATS = [['MT only', ['format.mt']], ['MX only', ['format.mx']], ['MT and MX', ['format.mt', 'format.mx']]];
   const isFormat = (perm) => perm.kind === 'format';
+  const formatKeys = ['format.mt', 'format.mx'];
   function formatLabel(permissions) {
     const mt = permissions.includes('format.mt'), mx = permissions.includes('format.mx');
     return mt && !mx ? 'MT only' : mx && !mt ? 'MX only' : 'MT and MX';
   }
+  const sameSet = (a, b) => a.size === b.size && [...a].every((key) => b.has(key));
 
-  // Message formats: one choice of three (a user always has at least one format).
-  function formatChoice(section, isAdmin) {
-    const group = el('div', 'perm-formats');
-    group.setAttribute('role', 'radiogroup');
-    group.setAttribute('aria-label', 'Message formats this user may screen and see');
-    const current = formatLabel([...state.permissions]);
-    FORMATS.forEach(([label, keys]) => {
-      const option = el('label', 'perm-format' + (label === current ? ' checked' : ''));
-      const input = el('input', 'form-check-input');
-      input.type = 'radio';
-      input.name = 'perm-format';
-      input.value = label;
-      input.checked = label === current;
-      input.addEventListener('change', () => {
-        state.permissions.delete('format.mt');
-        state.permissions.delete('format.mx');
-        keys.forEach((key) => state.permissions.add(key));
-        renderPermissions();
-        document.querySelector('.perm-formats input:checked')?.focus();
-      });
-      option.append(input, el('span', '', label));
-      group.appendChild(option);
-    });
-    section.appendChild(group);
-    section.appendChild(el('div', 'perm-item-desc perm-formats-help',
-      isAdmin ? 'Administrators have every other permission, but can be limited to MT or MX messages.'
-        : 'Which messages this user may screen, and whose cases they see in Case Result.'));
+  /** The profile whose permissions match exactly, or null ("Custom"). */
+  function matchingPreset(permissions) {
+    const granted = new Set(permissions);
+    if (!granted.has('format.mt') && !granted.has('format.mx')) formatKeys.forEach((key) => granted.add(key));
+    return state.presets.find((preset) => {
+      const wanted = new Set(preset.permissions);
+      // A profile matches whatever message formats the user has.
+      formatKeys.forEach((key) => { wanted.delete(key); });
+      const mine = new Set([...granted].filter((key) => !formatKeys.includes(key)));
+      return sameSet(wanted, mine);
+    }) || null;
   }
 
-  function togglePermission(key, on) {
-    if (on) {
-      state.permissions.add(key);
-      if (REQUIRES[key]) state.permissions.add(REQUIRES[key]);
-    } else {
-      state.permissions.delete(key);
-      Object.keys(REQUIRES).forEach((dependent) => {
-        if (REQUIRES[dependent] === key) state.permissions.delete(dependent);
-      });
-    }
+  /** The highest level of an area that the user fully has. */
+  function areaLevel(area) {
+    let current = area.levels[0][0];
+    area.levels.forEach(([id, , perms]) => { if (perms.every((key) => state.permissions.has(key))) current = id; });
+    return current;
+  }
+
+  function setAreaLevel(area, levelId) {
+    area.levels.forEach(([, , perms]) => perms.forEach((key) => state.permissions.delete(key)));
+    const level = area.levels.find(([id]) => id === levelId);
+    level[2].forEach((key) => state.permissions.add(key));
     renderPermissions();
+    document.querySelector(`[data-area="${area.id}"] input:checked`)?.focus();
+  }
+
+  function applyPreset(preset) {
+    const formats = formatKeys.filter((key) => state.permissions.has(key));
+    state.permissions = new Set(preset.permissions.filter((key) => !formatKeys.includes(key)));
+    (formats.length ? formats : formatKeys).forEach((key) => state.permissions.add(key));
+    renderPermissions();
+    document.querySelector(`.um-preset[data-preset="${preset.id}"]`)?.focus();
+  }
+
+  function radioGroup(name, label, options, current, onChange, disabled) {
+    const group = el('div', 'um-seg');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', label);
+    options.forEach(([value, text]) => {
+      const option = el('label', 'um-seg-option' + (value === current ? ' checked' : '') + (disabled ? ' disabled' : ''));
+      const input = el('input');
+      input.type = 'radio';
+      input.name = name;
+      input.value = value;
+      input.checked = value === current;
+      input.disabled = disabled;
+      input.addEventListener('change', () => onChange(value));
+      option.append(input, el('span', '', text));
+      group.appendChild(option);
+    });
+    return group;
+  }
+
+  function summaryLines(isAdmin) {
+    if (isAdmin) return ['Everything in the connector, including managing users.'];
+    const lines = [];
+    state.areas.forEach((area) => {
+      const level = areaLevel(area);
+      if (level === 'none') return;
+      const text = area.levels.find(([id]) => id === level)[1];
+      lines.push(`${area.label}: ${text.toLowerCase()}`);
+    });
+    if (!lines.length) lines.push('Nothing yet: choose a profile or an access level below.');
+    return lines;
   }
 
   function renderPermissions() {
@@ -268,56 +299,69 @@
     host.replaceChildren();
     const isAdmin = state.role === 'admin';
     $('admin-perm-note').classList.toggle('d-none', !isAdmin);
+    if (!state.areas.length) return;
 
-    const groups = [];
-    state.catalog.forEach((perm) => {
-      let group = groups.find((g) => g.name === perm.group);
-      if (!group) { group = { name: perm.group, items: [] }; groups.push(group); }
-      group.items.push(perm);
-    });
-
-    groups.forEach((group) => {
-      const section = el('div', 'perm-group');
-      const title = el('div', 'perm-group-title');
-      title.appendChild(el('span', '', group.name));
-      if (group.items.every(isFormat)) {
-        section.appendChild(title);
-        formatChoice(section, isAdmin);
-        host.appendChild(section);
-        return;
-      }
-      if (!isAdmin) {
-        const allOn = group.items.every((p) => state.permissions.has(p.key));
-        const toggle = el('button', '', allOn ? 'Clear all' : 'Select all');
-        toggle.type = 'button';
-        toggle.addEventListener('click', () => {
-          group.items.forEach((p) => (allOn ? state.permissions.delete(p.key) : state.permissions.add(p.key)));
-          Object.keys(REQUIRES).forEach((dep) => {
-            if (state.permissions.has(dep)) state.permissions.add(REQUIRES[dep]);
-          });
-          renderPermissions();
-        });
-        title.appendChild(toggle);
-      }
-      section.appendChild(title);
-
-      group.items.forEach((perm) => {
-        const checked = isAdmin || state.permissions.has(perm.key);
-        const label = el('label', 'perm-item' + (checked ? ' checked' : '') + (isAdmin ? ' disabled' : ''));
-        const input = el('input', 'form-check-input');
-        input.type = 'checkbox';
-        input.checked = checked;
-        input.disabled = isAdmin;
-        input.id = 'perm-' + perm.key.replace('.', '-');
-        label.htmlFor = input.id;
-        input.addEventListener('change', () => togglePermission(perm.key, input.checked));
-        const text = el('div');
-        text.append(el('div', 'perm-item-label', perm.label), el('div', 'perm-item-desc', perm.description));
-        label.append(input, text);
-        section.appendChild(label);
+    // 1. Profile
+    if (!isAdmin) {
+      const presetBox = el('section', 'um-block');
+      presetBox.appendChild(el('h4', 'um-block-title', 'Start from a profile'));
+      const grid = el('div', 'um-presets');
+      const current = matchingPreset([...state.permissions]);
+      state.presets.forEach((preset) => {
+        const card = el('button', 'um-preset' + (current && current.id === preset.id ? ' active' : ''));
+        card.type = 'button';
+        card.dataset.preset = preset.id;
+        card.setAttribute('aria-pressed', String(Boolean(current && current.id === preset.id)));
+        card.append(el('strong', '', preset.label), el('span', '', preset.description));
+        card.addEventListener('click', () => applyPreset(preset));
+        grid.appendChild(card);
       });
-      host.appendChild(section);
+      const custom = el('div', 'um-preset um-preset-custom' + (current ? '' : ' active'));
+      custom.append(el('strong', '', 'Custom'), el('span', '', current ? 'Change any area below.' : 'Set area by area below.'));
+      grid.appendChild(custom);
+      presetBox.appendChild(grid);
+      host.appendChild(presetBox);
+    }
+
+    // 2. Access by area
+    const areaBox = el('section', 'um-block');
+    areaBox.appendChild(el('h4', 'um-block-title', 'Access by area'));
+    const table = el('div', 'um-areas');
+    state.areas.forEach((area) => {
+      const row = el('div', 'um-area');
+      row.dataset.area = area.id;
+      const text = el('div', 'um-area-text');
+      text.append(el('strong', '', area.label), el('span', '', area.description));
+      const level = isAdmin ? area.levels[area.levels.length - 1][0] : areaLevel(area);
+      row.append(text, radioGroup('area-' + area.id, area.label + ' access',
+        area.levels.map(([id, label]) => [id, label]), level, (value) => setAreaLevel(area, value), isAdmin));
+      row.classList.toggle('is-none', level === 'none');
+      table.appendChild(row);
     });
+    areaBox.appendChild(table);
+    host.appendChild(areaBox);
+
+    // 3. Message formats
+    const formatBox = el('section', 'um-block');
+    formatBox.appendChild(el('h4', 'um-block-title', 'Message formats'));
+    const currentFormat = formatLabel([...state.permissions]);
+    formatBox.appendChild(radioGroup('perm-format', 'Message formats', FORMATS.map(([label]) => [label, label]), currentFormat, (value) => {
+      formatKeys.forEach((key) => state.permissions.delete(key));
+      FORMATS.find(([label]) => label === value)[1].forEach((key) => state.permissions.add(key));
+      renderPermissions();
+      document.querySelector('[name="perm-format"]:checked')?.focus();
+    }, false));
+    host.appendChild(formatBox);
+
+    // 4. Summary
+    const summary = el('section', 'um-summary');
+    summary.setAttribute('aria-live', 'polite');
+    summary.appendChild(el('h4', 'um-block-title', 'This user can'));
+    const list = el('ul');
+    summaryLines(isAdmin).forEach((line) => list.appendChild(el('li', '', line)));
+    list.appendChild(el('li', 'um-summary-format', 'Messages: ' + currentFormat));
+    summary.appendChild(list);
+    host.appendChild(summary);
   }
 
   function setRole(role) {
@@ -414,7 +458,7 @@
       }
       if (password !== confirm) return formError('The passwords do not match.');
     }
-    if (state.role === 'user' && state.permissions.size === 0) {
+    if (state.role === 'user' && ![...state.permissions].some((key) => !formatKeys.includes(key))) {
       if (!window.confirm('This user has no permissions and will not be able to open any page. Continue?')) return;
     }
 
@@ -475,6 +519,8 @@
       const catalog = await api('/api/permissions');
       state.catalog = catalog.permissions || [];
       state.defaults = catalog.default_user_permissions || [];
+      state.areas = catalog.areas || [];
+      state.presets = catalog.presets || [];
       await loadUsers();
     } catch (error) {
       const body = $('user-rows');

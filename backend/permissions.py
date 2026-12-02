@@ -93,6 +93,45 @@ def clean_permissions(permissions: Iterable[str] | None) -> list[str]:
 
 
 FORMAT_PERMISSIONS = {"MT": "format.mt", "MX": "format.mx"}
+BOTH_FORMATS = ["format.mt", "format.mx"]
+
+# ── Access by area (the Users page edits permissions through these levels) ────
+# Each area offers levels from none to full; a level grants exactly its permissions.
+ACCESS_AREAS: list[dict] = [
+    {"id": "cases", "label": "Case results", "description": "Screened payments, their alerts and decisions.",
+     "levels": [["none", "No access", []], ["view", "View", ["cases.view"]],
+                ["decide", "View and decide", ["cases.view", "cases.decide"]]]},
+    {"id": "screening", "label": "Message screening", "description": "Screen a message by hand.",
+     "levels": [["none", "No access", []], ["run", "Screen messages", ["screening.run"]]]},
+    {"id": "reports", "label": "Reports", "description": "Operational reports and exports.",
+     "levels": [["none", "No access", []], ["view", "View and export", ["reports.view"]]]},
+    {"id": "risk", "label": "High-risk countries", "description": "The risk-country list and its updates.",
+     "levels": [["none", "No access", []], ["view", "View", ["risk.view"]],
+                ["manage", "View and edit", ["risk.view", "risk.manage"]]]},
+    {"id": "bic", "label": "BIC directory", "description": "The SWIFT bank directory.",
+     "levels": [["none", "No access", []], ["view", "View", ["bic.view"]],
+                ["manage", "View and load file", ["bic.view", "bic.manage"]]]},
+    {"id": "gateway", "label": "Secure transfer gateway", "description": "Sync the inbox, pause or resume polling.",
+     "levels": [["none", "No access", []], ["operate", "Operate", ["sftp.operate"]]]},
+    {"id": "settings", "label": "Configuration", "description": "System monitor, SWIFT and system configuration.",
+     "levels": [["none", "No access", []], ["manage", "Change settings", ["settings.manage"]]]},
+]
+
+# Ready-made permission sets for common jobs; a user can be adjusted afterwards ("Custom").
+PERMISSION_PRESETS: list[dict] = [
+    {"id": "officer", "label": "Compliance officer",
+     "description": "Reviews and decides cases, screens messages, reads reports and reference data.",
+     "permissions": ["screening.run", "cases.view", "cases.decide", "reports.view", "risk.view", "bic.view", *BOTH_FORMATS]},
+    {"id": "analyst", "label": "Analyst",
+     "description": "Screens messages and reviews cases, but does not decide them.",
+     "permissions": ["screening.run", "cases.view", "reports.view", "risk.view", "bic.view", *BOTH_FORMATS]},
+    {"id": "auditor", "label": "Auditor (read only)",
+     "description": "Sees cases, reports and reference data; changes nothing.",
+     "permissions": ["cases.view", "reports.view", "risk.view", "bic.view", *BOTH_FORMATS]},
+    {"id": "operations", "label": "Operations",
+     "description": "Runs the transfer gateway and keeps the reference data up to date.",
+     "permissions": ["sftp.operate", "risk.view", "risk.manage", "bic.view", "bic.manage", *BOTH_FORMATS]},
+]
 
 
 def message_formats(role: str | None, permissions: Iterable[str] | None) -> set[str]:

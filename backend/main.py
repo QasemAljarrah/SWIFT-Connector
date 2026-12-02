@@ -2166,7 +2166,9 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
 
     @app.get("/api/permissions")
     async def permission_catalog():
+        from .permissions import ACCESS_AREAS, PERMISSION_PRESETS, PERMISSION_REQUIRES
         return {"permissions": PERMISSIONS, "default_user_permissions": list(DEFAULT_USER_PERMISSIONS),
+                "areas": ACCESS_AREAS, "presets": PERMISSION_PRESETS, "requires": PERMISSION_REQUIRES,
                 "roles": [{"key": ROLE_ADMIN, "label": "Administrator",
                            "description": "Full access to every page, setting and user management."},
                           {"key": ROLE_USER, "label": "Standard user",

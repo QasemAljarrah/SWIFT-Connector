@@ -344,3 +344,19 @@ def test_administrators_can_be_limited_to_one_message_format():
     refused = other.post("/api/messages/preview", headers={"X-CSRF-Token": other_token}, json={"raw_message": mt})
     assert refused.status_code == 403 and "only work with MX" in refused.json()["detail"]
     assert other.get("/api/users").status_code == 200                                  # still an administrator
+
+
+def test_access_areas_and_presets_cover_every_permission():
+    from backend.permissions import ACCESS_AREAS, ALL_PERMISSIONS, FORMAT_PERMISSIONS, PERMISSION_PRESETS, clean_permissions
+    in_areas = {p for area in ACCESS_AREAS for _, _, perms in area["levels"] for p in perms}
+    assert in_areas == set(ALL_PERMISSIONS) - set(FORMAT_PERMISSIONS.values())      # every permission has a place
+    for area in ACCESS_AREAS:
+        assert area["levels"][0][2] == []                                          # each area starts at "No access"
+        sets = [set(perms) for _, _, perms in area["levels"]]
+        assert all(a <= b for a, b in zip(sets, sets[1:]))                         # levels only add rights
+    for preset in PERMISSION_PRESETS:
+        assert clean_permissions(preset["permissions"]) == [p for p in ALL_PERMISSIONS if p in preset["permissions"]]
+    _, client = make_client()
+    sign_in(client, "admin", "Admin@123")
+    catalog = client.get("/api/permissions").json()
+    assert catalog["areas"] and catalog["presets"] and catalog["requires"]["cases.decide"] == "cases.view"
