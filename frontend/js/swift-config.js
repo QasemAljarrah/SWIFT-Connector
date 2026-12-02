@@ -512,6 +512,40 @@ $('pick-all').addEventListener('click', () => {
 });
 $('pick-none').addEventListener('click', () => setFields([]));
 $('mx-defaults').addEventListener('click', applyMxDefaults);
+
+// Remove all MX settings: every MX type off, no fields, no own score; asks first, then saves.
+$('mx-clear').addEventListener('click', () => {
+  const on = Object.keys(rules.settings).filter(type => familyOf(type) === 'MX' && isOn(type));
+  $('mx-clear-text').textContent = on.length
+    ? `This turns off ${on.length} MX message type${on.length === 1 ? '' : 's'} (${on.join(', ')}) and clears their fields. MT settings are not changed. MX messages will no longer be screened.`
+    : 'No MX message type is screened. Their saved fields and options are cleared. MT settings are not changed.';
+  $('mx-clear-error').classList.add('d-none');
+  $('mx-clear-dialog').showModal();
+  $('mx-clear-cancel').focus();
+});
+$('mx-clear-cancel').addEventListener('click', () => $('mx-clear-dialog').close());
+$('mx-clear-confirm').addEventListener('click', async event => {
+  const before = structuredClone(rules.settings);
+  for (const type of Object.keys(rules.settings)) {
+    if (familyOf(type) === 'MX') rules.settings[type] = { enabled: false, fields: [], detect_bic: false, detect_country: false, minimum_score: null };
+  }
+  if (familyOf(rules.selected[rules.family] || '') === 'MX') rules.selected.MX = null;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await saveRules();
+    $('mx-clear-dialog').close();
+    afterRulesChange(true);
+    setMsg('rules', 'All MX settings were removed and saved.', 'ok');
+  } catch (error) {
+    rules.settings = before;                       // nothing saved: put the settings back
+    afterRulesChange(true);
+    $('mx-clear-error').textContent = error.message;
+    $('mx-clear-error').classList.remove('d-none');
+  } finally {
+    button.disabled = false;
+  }
+});
 function clampScore(value) {
   const number = Math.round(Number(value));
   return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : null;
@@ -551,6 +585,7 @@ function switchFamily(family) {
   if (rules.category[family] == null) setCategory(categoryOf(rules.selected[family]) ?? 'all', false);
   $('type-search').placeholder = family === 'MX' ? 'Search, e.g. pacs.008 or credit transfer' : 'Search, e.g. 103 or customer transfer';
   $('mx-defaults').hidden = family !== 'MX';
+  $('mx-clear').hidden = family !== 'MX';
   renderTypeList();
   renderEditor();
 }

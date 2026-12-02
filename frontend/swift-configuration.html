@@ -179,6 +179,7 @@
                   title="pacs.003, pacs.008, pacs.009, pacs.010, pain.001 and pain.008 with their recommended fields">
             Apply MX defaults
           </button>
+          <button type="button" class="btn btn-sm btn-outline-danger cc-mx-defaults" id="mx-clear" hidden>Remove all MX settings</button>
         </div>
 
         <div class="cc-rules">
@@ -401,6 +402,16 @@
 
   </div>
 
+  <dialog class="ds-dialog" id="mx-clear-dialog" aria-labelledby="mx-clear-title">
+    <h2 class="h5" id="mx-clear-title">Remove all MX settings?</h2>
+    <p id="mx-clear-text"></p>
+    <p class="alert alert-danger d-none" id="mx-clear-error" role="alert"></p>
+    <div class="ds-dialog__actions">
+      <button type="button" class="btn btn-outline-secondary" id="mx-clear-cancel">Cancel</button>
+      <button type="button" class="btn btn-danger" id="mx-clear-confirm">Remove and save</button>
+    </div>
+  </dialog>
+
   <div class="cc-savebar" id="cc-savebar" hidden>
     <span><strong id="savebar-count">0</strong> section(s) have unsaved changes: <span id="savebar-names"></span></span>
     <button type="button" class="btn btn-primary btn-sm" id="save-all">Save all</button>
@@ -408,7 +419,7 @@
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
 <script src="/static/js/country-detect.js?v=nochip"></script>
-<script src="/static/js/swift-config.js?v=scoreview"></script>
+<script src="/static/js/swift-config.js?v=mxclear"></script>
 <script src="/static/js/workspace.js?v=24"></script>
 </body>
 </html>
