@@ -55,10 +55,13 @@ def test_date_until_includes_the_whole_day():
 def test_each_user_keeps_their_own_filter_fields(tmp_path):
     prefs = UserPreferences(tmp_path / "prefs.json")
     assert prefs.get("ana", "case-filters")["fields"] == cf.DEFAULT_FIELDS
-    saved = prefs.set("ana", "case-filters", {"fields": ["watchlist", "bogus", "score_min", "watchlist"]})
-    assert saved == {"fields": ["watchlist", "score_min"]}                  # unknown and repeated ids dropped
+    saved = prefs.set("ana", "case-filters", {"fields": ["watchlist", "bogus", "score_min", "watchlist"], "custom": True})
+    assert saved == {"fields": ["watchlist", "score_min"], "custom": True}  # unknown and repeated ids dropped
     assert prefs.get("bob", "case-filters")["fields"] == cf.DEFAULT_FIELDS  # another user is unaffected
-    assert prefs.set("ana", "case-filters", {"fields": []})["fields"] == []  # a user may remove every filter
+    assert prefs.set("ana", "case-filters", {"fields": [], "custom": True})["fields"] == []  # a user may remove every filter
+    # Not changed by the user (or saved before the flag existed): the current default always applies.
+    assert prefs.set("ana", "case-filters", {"fields": ["watchlist"]})["fields"] == cf.DEFAULT_FIELDS
+    assert prefs.set("ana", "case-filters", {"custom": False})["fields"] == cf.DEFAULT_FIELDS
 
 
 def test_catalog_lists_choices_for_choice_fields():

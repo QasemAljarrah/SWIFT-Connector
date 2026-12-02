@@ -47,7 +47,7 @@
     try {
       await api('/api/me/preferences/case-filters', {
         method: 'PUT', headers: { ...(await csrfHeader()), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fields }),
+        body: JSON.stringify({ fields, custom: true }),     // the user changed them: keep their choice
       }, 'case-result');
     } catch (error) { window.SwiftUI?.toast?.(`Your filter fields could not be saved: ${error.message}`, 'error'); }
   }
@@ -230,7 +230,10 @@
     fields = [...defaults];
     for (const id of removed) delete state.filters[id];
     render();
-    saveFields();
+    // Back to the defaults, and to following them if they change later.
+    csrfHeader().then(headers => api('/api/me/preferences/case-filters', {
+      method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ custom: false }),
+    }, 'case-result')).catch(error => window.SwiftUI?.toast?.(`Your filter fields could not be saved: ${error.message}`, 'error'));
     if (removed.length) apply(0);
   }
 

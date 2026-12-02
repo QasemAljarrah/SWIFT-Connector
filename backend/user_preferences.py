@@ -40,10 +40,15 @@ def clean_control_center(raw: Any) -> dict[str, Any]:
 
 
 def clean_case_filters(raw: Any) -> dict[str, Any]:
-    """Which Case results filter fields a user shows, in their order."""
-    from .case_filters import clean_field_list
+    """Which Case results filter fields a user shows, in their order.
+
+    The default filters always apply, unless the user changed them on the page ("custom": true).
+    Lists saved before this flag existed count as not changed, so they follow the current default."""
+    from .case_filters import DEFAULT_FIELDS, clean_field_list
     raw = raw if isinstance(raw, dict) else {}
-    return {"fields": clean_field_list(raw.get("fields"))}
+    if not raw.get("custom"):
+        return {"fields": list(DEFAULT_FIELDS), "custom": False}
+    return {"fields": clean_field_list(raw.get("fields")), "custom": True}
 
 
 def clean_case_table(raw: Any) -> dict[str, Any]:
@@ -54,7 +59,7 @@ def clean_case_table(raw: Any) -> dict[str, Any]:
 
 CLEANERS: dict[str, tuple[Callable[[Any], dict[str, Any]], dict[str, Any]]] = {
     "control-center": (clean_control_center, CONTROL_CENTER_DEFAULT),
-    "case-filters": (clean_case_filters, {"fields": None}),
+    "case-filters": (clean_case_filters, {"custom": False}),
     "case-table": (clean_case_table, {}),
 }
 
