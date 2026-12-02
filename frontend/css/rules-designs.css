@@ -408,3 +408,6 @@
 .cc-score-band[data-band="balanced"] { color: var(--rc-accent); }
 .cc-score-band[data-band="broad"], .cc-score-band[data-band="very-broad"] { color: color-mix(in srgb, #b45309 85%, var(--ink)); }
 @media (max-width: 575.98px) { .cc-score-control { grid-template-columns: minmax(0, 1fr); grid-template-areas: "slider" "stepper" "band"; } }
+/* Nothing selected: a short box with the hint at the top, not a tall empty panel */
+#panel-rules .cc-editor:has(#editor-empty:not([hidden])) { align-self: start; min-height: 0; }
+#panel-rules[data-design="table"] .cc-editor-empty { padding: 36px 24px; text-align: center; color: var(--rc-text-2); }

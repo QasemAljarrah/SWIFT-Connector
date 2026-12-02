@@ -109,7 +109,8 @@ function typeButton(entry) {
   button.title = `${entry.type} · ${entry.title}`;
   button.append(head, label);
   // Keep keyboard focus on the (re-drawn) button so the arrow keys keep working after a click.
-  button.addEventListener('click', () => selectType(entry.type, true));
+  // A click opens the type; a click on the open type closes it again.
+  button.addEventListener('click', () => (active ? clearSelection(entry.type) : selectType(entry.type, true)));
   return button;
 }
 
@@ -243,6 +244,7 @@ function renderTypeList() {
     root.append(empty);
   }
   $('type-search-clear').hidden = !query;
+  if (!root.querySelector('.cc-type[tabindex="0"]')) root.querySelector('.cc-type')?.setAttribute('tabindex', '0');
 }
 
 /** Show the category that holds this type (unless all categories or a search are shown). */
@@ -331,6 +333,14 @@ document.querySelector('.cc-viewtabs').addEventListener('keydown', event => {
   event.preventDefault();
 });
 
+/** Close the open message type: nothing selected, so no fields are shown. */
+function clearSelection(type) {
+  rules.selected[rules.family] = null;
+  renderTypeList();
+  renderEditor();
+  $('type-list').querySelector(`[data-type="${CSS.escape(type)}"]`)?.focus();
+}
+
 function selectType(type, focus = false) {
   rules.selected[rules.family] = type;
   renderTypeList();
@@ -361,10 +371,6 @@ function renderEditor() {
   $('editor-off').hidden = Boolean(item.enabled);
   $('editor-off-text').textContent = `${entry.type} is not screened.`;
   $('field-rows').classList.toggle('is-off', !item.enabled);
-  // Fields and extra checks appear only once the message is turned on for screening.
-  $('field-rows').hidden = !item.enabled;
-  document.querySelector('#editor-body .cc-pick-head').hidden = !item.enabled;
-  document.querySelector('#editor-body .cc-more').hidden = !item.enabled;
   $('editor-bic').checked = Boolean(item.detect_bic);
   $('editor-country').checked = Boolean(item.detect_country);
   $('editor-bic-title').textContent = text.bicTitle;
@@ -539,10 +545,6 @@ $('score-input').addEventListener('change', event => setGlobalScore(event.target
 function switchFamily(family) {
   rules.family = family;
   document.querySelectorAll('[data-family]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.family === family)));
-  if (!rules.selected[family]) {
-    rules.selected[family] = Object.keys(rules.settings).find(type => isOn(type) && familyOf(type) === family)
-      || rules.catalog.message_types.find(entry => entry.family === family)?.type || null;
-  }
   // First visit of a family: open the category of the selected message.
   if (rules.category[family] == null) setCategory(categoryOf(rules.selected[family]) ?? 'all', false);
   $('type-search').placeholder = family === 'MX' ? 'Search, e.g. pacs.008 or credit transfer' : 'Search, e.g. 103 or customer transfer';
