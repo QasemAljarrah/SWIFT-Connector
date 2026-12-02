@@ -314,22 +314,23 @@ function renderScreenedStrip() {
 }
 
 // The two views of the section: configure, and the list of what is screened now.
+const RULE_VIEWS = [['configure', 'view-configure', 'rules-config-view'], ['score', 'view-score', 'rules-score-view'],
+  ['screened', 'view-screened', 'rules-screened-view']];
 function showRulesView(view) {
-  const screened = view === 'screened';
-  $('rules-screened-view').hidden = !screened;
-  $('rules-config-view').hidden = screened;
-  for (const [id, on] of [['view-configure', !screened], ['view-screened', screened]]) {
-    $(id).setAttribute('aria-selected', String(on));
-    $(id).tabIndex = on ? 0 : -1;
+  for (const [id, tab, panel] of RULE_VIEWS) {
+    const on = id === view;
+    $(panel).hidden = !on;
+    $(tab).setAttribute('aria-selected', String(on));
+    $(tab).tabIndex = on ? 0 : -1;
   }
 }
-$('view-configure').addEventListener('click', () => showRulesView('configure'));
-$('view-screened').addEventListener('click', () => showRulesView('screened'));
+for (const [id, tab] of RULE_VIEWS) $(tab).addEventListener('click', () => showRulesView(id));
 document.querySelector('.cc-viewtabs').addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-  const next = $('view-configure').getAttribute('aria-selected') === 'true' ? 'screened' : 'configure';
-  showRulesView(next);
-  $(next === 'screened' ? 'view-screened' : 'view-configure').focus();
+  const index = RULE_VIEWS.findIndex(([, tab]) => $(tab).getAttribute('aria-selected') === 'true');
+  const next = RULE_VIEWS[(index + (event.key === 'ArrowRight' ? 1 : RULE_VIEWS.length - 1)) % RULE_VIEWS.length];
+  showRulesView(next[0]);
+  $(next[1]).focus();
   event.preventDefault();
 });
 
@@ -530,6 +531,7 @@ function showScore(score) {
   $('score-range').value = score;
   $('score-input').value = score;
   $('score-range').style.setProperty('--fill', `${score}%`);
+  $('score-tab-value').textContent = `${score}%`;
   const [label, help] = score >= 90 ? ['Strict', 'only very close names alert']
     : score >= 80 ? ['Balanced', 'close names alert; fewer false alerts']
       : score >= 70 ? ['Broad', 'more alerts, more false positives'] : ['Very broad', 'many alerts to review'];

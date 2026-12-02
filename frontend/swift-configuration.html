@@ -7,7 +7,7 @@
   <link href="/static/css/style.css?v=12" rel="stylesheet">
   <link href="/static/css/theme.css?v=14" rel="stylesheet"><link href="/static/css/auth.css?v=7" rel="stylesheet">
   <link href="/static/css/settings.css?v=45" rel="stylesheet">
-  <link href="/static/css/rules-designs.css?v=13" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
+  <link href="/static/css/rules-designs.css?v=14" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -133,9 +133,32 @@
 
         <div class="cc-viewtabs" role="tablist" aria-label="Message configuration views">
           <button type="button" role="tab" id="view-configure" aria-controls="rules-config-view" aria-selected="true">Configure messages</button>
+          <button type="button" role="tab" id="view-score" aria-controls="rules-score-view" aria-selected="false" tabindex="-1">Minimum match score <span class="cc-viewtabs-count ds-num" id="score-tab-value">–</span></button>
           <button type="button" role="tab" id="view-screened" aria-controls="rules-screened-view" aria-selected="false" tabindex="-1">
             Screened now <span class="cc-viewtabs-count ds-num" id="screened-count">0</span>
           </button>
+        </div>
+
+        <div id="rules-score-view" role="tabpanel" aria-labelledby="view-score" hidden>
+          <div class="cc-score-card cc-score-card-wide">
+            <div class="cc-score-text">
+              <label for="score-range">Minimum match score</label>
+              <small>Alerts below this score are ignored.</small>
+            </div>
+            <div class="cc-score-control">
+              <div class="cc-score-slider">
+                <input type="range" class="form-range" id="score-range" min="0" max="100" step="1" aria-describedby="score-band">
+                <div class="cc-score-ticks" aria-hidden="true"><span>0</span><span>50</span><span>70</span><span>85</span><span>100</span></div>
+              </div>
+              <div class="cc-score-stepper">
+                <button type="button" class="cc-score-step" data-step="-1" aria-label="Lower the minimum score by 1">−</button>
+                <input type="number" class="form-control" id="score-input" min="0" max="100" step="1" aria-label="Minimum match score, percent">
+                <span class="cc-score-pct">%</span>
+                <button type="button" class="cc-score-step" data-step="1" aria-label="Raise the minimum score by 1">+</button>
+              </div>
+              <span class="cc-score-band" id="score-band"></span>
+            </div>
+          </div>
         </div>
 
         <div id="rules-screened-view" role="tabpanel" aria-labelledby="view-screened" hidden>
@@ -157,25 +180,6 @@
                   title="pacs.003, pacs.008, pacs.009, pacs.010, pain.001 and pain.008 with their recommended fields">
             Apply MX defaults
           </button>
-          <div class="cc-score-card">
-            <div class="cc-score-text">
-              <label for="score-range">Minimum match score</label>
-              <small>Alerts below this score are ignored.</small>
-            </div>
-            <div class="cc-score-control">
-              <div class="cc-score-slider">
-                <input type="range" class="form-range" id="score-range" min="0" max="100" step="1" aria-describedby="score-band">
-                <div class="cc-score-ticks" aria-hidden="true"><span>0</span><span>50</span><span>70</span><span>85</span><span>100</span></div>
-              </div>
-              <div class="cc-score-stepper">
-                <button type="button" class="cc-score-step" data-step="-1" aria-label="Lower the minimum score by 1">−</button>
-                <input type="number" class="form-control" id="score-input" min="0" max="100" step="1" aria-label="Minimum match score, percent">
-                <span class="cc-score-pct">%</span>
-                <button type="button" class="cc-score-step" data-step="1" aria-label="Raise the minimum score by 1">+</button>
-              </div>
-              <span class="cc-score-band" id="score-band"></span>
-            </div>
-          </div>
         </div>
 
         <div class="cc-rules">
@@ -409,7 +413,7 @@
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
 <script src="/static/js/country-detect.js?v=nochip"></script>
-<script src="/static/js/swift-config.js?v=nochip"></script>
+<script src="/static/js/swift-config.js?v=scoreview"></script>
 <script src="/static/js/workspace.js?v=23"></script>
 </body>
 </html>

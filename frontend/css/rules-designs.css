@@ -411,3 +411,4 @@
 /* Nothing selected: a short box with the hint at the top, not a tall empty panel */
 #panel-rules .cc-editor:has(#editor-empty:not([hidden])) { align-self: start; min-height: 0; }
 #panel-rules[data-design="table"] .cc-editor-empty { padding: 36px 24px; text-align: center; color: var(--rc-text-2); }
+.cc-score-card-wide { max-width: 860px; }
