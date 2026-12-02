@@ -164,7 +164,6 @@ async function loadMonitor() {
     monitor.overview = overview;
     if (data.screening?.mode) monitor.route = data.screening.mode === 'authenticated' ? 'authenticated' : 'alternative';
     renderToday(data.today);
-    renderFacts();
     renderRecent(data.recent);
     renderWarnings(overview?.warnings || []);
   } catch (error) {
@@ -173,29 +172,11 @@ async function loadMonitor() {
   renderReadiness();
 }
 
-// ── Today, facts, feed ──────────────────────────────────────────────────────
+// ── Today, feed ────────────────────────────────────────────────────────────
 function renderToday(today = {}) {
   document.querySelectorAll('[data-today]').forEach(node => {
     node.textContent = Number(today[node.dataset.today] || 0).toLocaleString();
   });
-}
-
-function renderFacts() {
-  const data = monitor.data || {};
-  const g = monitor.health?.sftp?.poller || {};
-  const review = data.review || {};
-  const facts = [
-    ['Waiting for review', review.waiting ? `${review.waiting} message${review.waiting === 1 ? '' : 's'} · oldest ${ago(review.oldest)}` : 'None', review.waiting ? 'warn' : ''],
-    ['Last file received', data.last_file ? ago(data.last_file) : 'No files yet'],
-    ['Last successful poll', g.last_success ? ago(g.last_success) : g.running ? 'Not yet' : 'Polling paused', g.consecutive_failures ? 'bad' : ''],
-    ['Screening route', ROUTE_NAMES[monitor.route]],
-    ['Message types screened', data.screening ? `${data.screening.types_screened} · minimum score ${data.screening.minimum_score}%` : '–'],
-    ['Duplicates found', Number(data.duplicates?.total_incidents || 0).toLocaleString()],
-    ['High-risk country hits (30 days)', data.country ? `${Number(data.country.total || 0).toLocaleString()} · ${data.country.held || 0} held` : '–'],
-    ['Messages processed (all time)', Number(data.totals?.total || 0).toLocaleString()],
-    ['Server running for', data.server ? duration(data.server.uptime_seconds) : '–'],
-  ];
-  $('facts').replaceChildren(...facts.flatMap(([term, value, tone]) => [el('dt', '', term), el('dd', tone ? `tone-${tone}` : '', value)]));
 }
 
 function row(cells, span) {
@@ -456,7 +437,7 @@ function renderReadiness() {
 const WIDGETS = [
   ['Overview', [['status', 'System status']]],
   ['Services', [['service_engine', 'Screening API'], ['service_database', 'Database'], ['service_sftp', 'Secure Transfer Gateway']]],
-  ['Messages', [['today', 'Today’s messages'], ['activity', 'Activity chart'], ['facts', 'Right now'], ['recent', 'Latest messages']]],
+  ['Messages', [['today', 'Today’s messages'], ['activity', 'Activity chart'], ['recent', 'Latest messages']]],
 ];
 const DEFAULT_PREFS = { hidden: [], refresh_seconds: 60, activity_period: 'day', activity_view: 'chart' };
 
@@ -477,7 +458,7 @@ function applyView(prefs) {
   document.querySelector('.cc-services').hidden = !services;
   document.querySelector('.cc-services').style.setProperty('--svc-cols', String(Math.max(1, services)));
   const grid = document.querySelector('.cc-monitor-grid');
-  const inGrid = ['activity', 'facts'].filter(name => !hidden.has(name)).length;
+  const inGrid = ['activity'].filter(name => !hidden.has(name)).length;
   grid.hidden = !inGrid;
   grid.classList.toggle('single', inGrid === 1);
   const all = WIDGETS.flatMap(([, items]) => items.map(([key]) => key));
@@ -551,7 +532,6 @@ async function refresh() {
   monitor.busy = true;
   $('live-pill').dataset.busy = 'true';
   await Promise.all([checkEngine(), checkDatabase(), checkGateway(), loadMonitor(), loadActivity()]);
-  renderFacts();
   monitor.busy = false;
   $('live-pill').dataset.busy = 'false';
   monitor.lastRun = Date.now();
