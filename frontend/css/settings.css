@@ -1454,3 +1454,23 @@ body:not(.sidebar-collapsed) .cc-savebar { left: calc(50% + 144px); }
 .rs-advanced > summary { padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
 .rs-advanced[open] > summary { margin-bottom: var(--ds-space-4); }
 .rs-advanced > .cc-section + .cc-section { margin-top: var(--ds-space-4); }
+
+/* ── Activity: basic chart (totals line + one bar per hour / day) ── */
+.cc-act-totals { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 4px 0 16px; padding: 0; list-style: none; }
+.cc-act-totals li { display: inline-flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ds-text-secondary); }
+.cc-act-totals li::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--ds-text-muted); align-self: center; }
+.cc-act-totals li.tone-clear::before { background: var(--ds-success); }
+.cc-act-totals li.tone-hit::before { background: var(--ds-danger); }
+.cc-act-totals li.tone-error::before { background: var(--ds-warning); }
+.cc-act-totals b { font-size: 18px; font-weight: 700; color: var(--ds-text); }
+.cc-basic-chart { position: relative; }
+.cc-bb-row { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); align-items: end; gap: 4px; height: 220px;
+  padding-top: 18px; border-bottom: 1px solid var(--ds-border-strong);
+  background: repeating-linear-gradient(to top, transparent 0 54px, color-mix(in srgb, var(--ds-border) 60%, transparent) 54px 55px); }
+.cc-bb { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.cc-bb-bar { width: min(100%, 28px); border-radius: 4px 4px 0 0; background: var(--ds-primary); }
+.cc-bb:hover .cc-bb-bar { background: color-mix(in srgb, var(--ds-primary) 75%, var(--ds-text)); }
+.cc-bb-value { font-size: 11px; font-weight: 600; color: var(--ds-text-secondary); line-height: 1.6; }
+.cc-bb-labels { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.cc-bb-labels span { font-size: 11px; color: var(--ds-text-muted); text-align: center; white-space: nowrap; overflow: visible; }
+.cc-basic-chart .cc-chart-empty { position: absolute; inset: 0 0 24px; display: grid; place-items: center; margin: 0; color: var(--ds-text-muted); }

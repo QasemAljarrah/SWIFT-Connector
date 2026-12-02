@@ -6,7 +6,7 @@
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=5" rel="stylesheet">
   <link href="/static/css/style.css?v=12" rel="stylesheet">
   <link href="/static/css/theme.css?v=13" rel="stylesheet"><link href="/static/css/auth.css?v=6" rel="stylesheet">
-  <link href="/static/css/settings.css?v=43" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
+  <link href="/static/css/settings.css?v=44" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -191,10 +191,6 @@
             <small class="muted" id="activity-total">&nbsp;</small>
           </div>
           <div class="cc-activity-tools">
-          <div class="cc-period" role="radiogroup" aria-label="View">
-            <button type="button" role="radio" data-activity-view="chart" aria-checked="true">Chart</button>
-            <button type="button" role="radio" data-activity-view="simple" aria-checked="false">Simple</button>
-          </div>
           <div class="cc-period" role="radiogroup" aria-label="Period">
             <button type="button" role="radio" data-period="day" aria-checked="true">Day</button>
             <button type="button" role="radio" data-period="week" aria-checked="false">Week</button>
@@ -209,12 +205,8 @@
           <button type="button" class="btn btn-sm btn-primary" id="period-apply">Show</button>
           <span class="cc-msg" id="period-msg" role="status"></span>
         </div>
-        <ul class="cc-simple" id="activity-simple" aria-label="Totals for this period" hidden></ul>
-        <ul class="cc-legend" id="activity-legend" aria-label="Legend">
-          <li data-tone="clear">Clear</li><li data-tone="hit">Possible match</li><li data-tone="error">Error</li><li data-tone="other" id="legend-other" hidden>Not finished</li>
-        </ul>
-        <div class="cc-chart" id="activity-chart"></div>
-        <div class="cc-chart-tip" id="activity-tip" hidden></div>
+        <ul class="cc-act-totals" id="activity-simple" aria-label="Totals for this period"></ul>
+        <div class="cc-basic-chart" id="activity-chart"></div>
         <details class="cc-chart-table">
           <summary>Show as table</summary>
           <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Period</th><th>Clear</th><th>Possible match</th><th>Error</th><th>Not finished</th></tr></thead><tbody id="activity-table"></tbody></table></div>
@@ -228,20 +220,10 @@
       <span>Open <b>View settings</b> and tick what you want to see.</span>
     </div>
 
-    <!-- Recent messages -->
-    <section class="cc-section info-card" data-widget="recent">
-      <header class="cc-section-head"><div><p class="cc-section-num">Live feed</p><h2>Latest messages</h2></div></header>
-      <div class="table-responsive">
-        <table class="table align-middle mb-0 cc-gw-table">
-          <thead><tr><th>Time</th><th>File</th><th>Type</th><th>Result</th><th>Possible matches</th><th>High-risk country</th></tr></thead>
-          <tbody id="recent-body"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
-        </table>
-      </div>
-    </section>
   </div>
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
-<script src="/static/js/control-center.js?v=nofacts"></script>
+<script src="/static/js/control-center.js?v=basic1"></script>
 <script src="/static/js/workspace.js?v=23"></script>
 </body>
 </html>

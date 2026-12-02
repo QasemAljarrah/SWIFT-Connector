@@ -164,10 +164,9 @@ async function loadMonitor() {
     monitor.overview = overview;
     if (data.screening?.mode) monitor.route = data.screening.mode === 'authenticated' ? 'authenticated' : 'alternative';
     renderToday(data.today);
-    renderRecent(data.recent);
     renderWarnings(overview?.warnings || []);
   } catch (error) {
-    $('recent-body').replaceChildren(row([el('td', 'text-danger', `Monitoring data unavailable: ${error.message}`)], 6));
+    renderWarnings([`Monitoring data unavailable: ${error.message}`]);
   }
   renderReadiness();
 }
@@ -184,24 +183,6 @@ function row(cells, span) {
   if (span) cells[0].colSpan = span;
   tr.append(...cells);
   return tr;
-}
-
-const OUTCOME_TONE = { released: 'ok', hold: 'warn', rejected: 'bad', error: 'bad' };
-function renderRecent(items = []) {
-  const body = $('recent-body');
-  if (!items.length) { body.replaceChildren(row([el('td', 'muted', 'No messages yet.')], 6)); return; }
-  body.replaceChildren(...items.map(item => {
-    const result = el('td');
-    result.append(el('span', `cc-result-pill ${OUTCOME_TONE[item.outcome] || ''}`, (OUTCOMES.find(([key]) => key === item.outcome) || [0, item.outcome])[1]));
-    return row([
-      el('td', 'small muted text-nowrap', item.time ? new Date(item.time * 1000).toLocaleString() : '–'),
-      el('td', 'fw-semibold text-break', item.file || '–'),
-      el('td', 'font-monospace small', item.type || '–'),
-      result,
-      el('td', item.hits ? 'text-danger fw-bold' : 'muted', item.hits),
-      el('td', item.country ? 'small text-danger' : 'small muted', item.country || '–'),
-    ]);
-  }));
 }
 
 function renderWarnings(warnings) {
@@ -244,123 +225,45 @@ async function loadActivity() {
   }
 }
 
-// Simple view: totals per outcome with a share bar, and one plain bar per period.
-function renderSimple(data) {
+// Basic activity chart: the totals as plain numbers, then one bar per hour / day
+// (all screened messages), with the number on top. The table below lists every period.
+function renderActivity(data) {
   const totals = data.totals || {};
-  const all = CHART_OUTCOMES.reduce((sum, [key]) => sum + (totals[key] || 0), 0);
   $('activity-simple').replaceChildren(...CHART_OUTCOMES.filter(([key]) => key !== 'other' || totals.other).map(([key, label]) => {
-    const count = totals[key] || 0;
-    const share = all ? Math.round((count / all) * 100) : 0;
-    const item = el('li', `cc-simple-row tone-${key}`);
-    const track = el('span', 'cc-simple-track');
-    const fill = el('i');
-    fill.style.width = `${all ? (count / all) * 100 : 0}%`;
-    track.append(fill);
-    item.append(el('span', 'cc-simple-label', label), el('b', '', count.toLocaleString()), el('small', '', `${share}%`), track);
+    const item = el('li', `tone-${key}`);
+    item.append(el('span', '', label), el('b', 'ds-num', (totals[key] || 0).toLocaleString()));
     return item;
   }));
-}
-
-function renderActivity(data) {
-  const simple = monitor.view === 'simple';
-  $('activity-simple').hidden = !simple;
-  $('activity-legend').hidden = simple;
-  if (simple) renderSimple(data);
   const buckets = data.buckets || [];
+  const sums = buckets.map(item => CHART_OUTCOMES.reduce((sum, [key]) => sum + (item[key] || 0), 0));
+  const peak = Math.max(...sums, 0);
+  const stride = Math.max(1, Math.ceil(buckets.length / 12));
   const chart = $('activity-chart');
-  const ns = 'http://www.w3.org/2000/svg';
-  const width = 720; const height = 300; const left = 34; const bottom = 24; const top = 10;
-  const plotH = height - bottom - top;
-  const totals = buckets.map(item => CHART_OUTCOMES.reduce((sum, [key]) => sum + (item[key] || 0), 0));
-  const peak = Math.max(...totals, 0);
-  const max = peak <= 4 ? 4 : Math.ceil(peak / 4) * 4;
-  const slot = (width - left) / Math.max(buckets.length, 1);
-  const barW = Math.max(2, Math.min(22, slot - (slot > 10 ? 6 : 2)));
-  const stride = Math.max(1, Math.ceil(buckets.length / 8));
-  $('legend-other').hidden = !(data.totals?.other);
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `${$('activity-title').textContent}: ${totals.reduce((a, b) => a + b, 0)} screened messages`);
-  const defs = document.createElementNS(ns, 'defs');
-  defs.innerHTML = '<pattern id="cc-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="cc-hatch-bg"/><line x1="0" y1="0" x2="0" y2="6" class="cc-hatch-line"/></pattern>';
-  svg.append(defs);
-  for (const value of [0, max / 2, max]) {          // recessive grid: 0, half, max
-    const y = top + plotH - (value / max) * plotH;
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('x1', left); line.setAttribute('x2', width); line.setAttribute('y1', y); line.setAttribute('y2', y);
-    line.setAttribute('class', value === 0 ? 'cc-axis' : 'cc-grid');
-    svg.append(line);
-    const label = document.createElementNS(ns, 'text');
-    label.setAttribute('x', left - 8); label.setAttribute('y', y + 4); label.setAttribute('class', 'cc-axis-label'); label.setAttribute('text-anchor', 'end');
-    label.textContent = value;
-    svg.append(label);
-  }
+  chart.setAttribute('role', 'img');
+  chart.setAttribute('aria-label', `${$('activity-title').textContent}: ${sums.reduce((a, b) => a + b, 0)} screened messages`);
+  const bars = el('div', 'cc-bb-row');
+  bars.style.setProperty('--count', String(Math.max(buckets.length, 1)));
   buckets.forEach((item, i) => {
-    const x = left + i * slot + (slot - barW) / 2;
-    const group = document.createElementNS(ns, 'g');
-    group.setAttribute('class', 'cc-bar');
-    let y = top + plotH;
-    const segments = simple ? (totals[i] ? [['total']] : []) : CHART_OUTCOMES.filter(([key]) => item[key]);
-    segments.forEach(([key], index) => {
-      const h = ((key === 'total' ? totals[i] : item[key]) / max) * plotH;
-      const gap = index ? 2 : 0;                     // 2px surface gap between stacked segments
-      const segH = Math.max(1, h - gap);
-      y -= h;
-      const r = index === segments.length - 1 ? Math.min(4, barW / 2, segH) : 0;   // rounded data end on top only
-      const yTop = y; const yBottom = y + segH;
-      const path = document.createElementNS(ns, 'path');
-      path.setAttribute('d', `M${x},${yBottom} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} H${x + barW - r} Q${x + barW},${yTop} ${x + barW},${yTop + r} V${yBottom} Z`);
-      path.setAttribute('class', `cc-seg cc-seg-${key}`);
-      group.append(path);
-    });
-    const hit = document.createElementNS(ns, 'rect');   // hit target larger than the bar
-    hit.setAttribute('x', left + i * slot); hit.setAttribute('y', top); hit.setAttribute('width', slot); hit.setAttribute('height', plotH);
-    hit.setAttribute('class', 'cc-hit');
-    hit.addEventListener('mouseenter', event => showTip(event, item, totals[i], data.bucket));
-    hit.addEventListener('mousemove', moveTip);
-    hit.addEventListener('mouseleave', hideTip);
-    group.append(hit);
-    svg.append(group);
-    if (i % stride === 0) {
-      const label = document.createElementNS(ns, 'text');
-      label.setAttribute('x', left + i * slot + slot / 2); label.setAttribute('y', height - 6);
-      label.setAttribute('text-anchor', 'middle'); label.setAttribute('class', 'cc-axis-label');
-      label.textContent = bucketLabel(item.start, data.bucket);
-      svg.append(label);
-    }
+    const column = el('div', 'cc-bb');
+    column.title = `${bucketLabel(item.start, data.bucket, true)}: ${sums[i]} message${sums[i] === 1 ? '' : 's'}`
+      + (sums[i] ? ` (${CHART_OUTCOMES.filter(([key]) => item[key]).map(([key, label]) => `${label.toLowerCase()} ${item[key]}`).join(', ')})` : '');
+    const bar = el('div', 'cc-bb-bar');
+    bar.style.height = peak ? `${Math.max(sums[i] ? 3 : 0, (sums[i] / peak) * 100)}%` : '0';
+    if (item.hit) bar.classList.add('has-hit');
+    column.append(el('span', 'cc-bb-value ds-num', sums[i] ? String(sums[i]) : ''), bar);
+    bars.append(column);
   });
-  chart.replaceChildren(svg);
+  const labels = el('div', 'cc-bb-labels');
+  labels.style.setProperty('--count', String(Math.max(buckets.length, 1)));
+  buckets.forEach((item, i) => labels.append(el('span', '', i % stride === 0 ? bucketLabel(item.start, data.bucket) : '')));
+  chart.replaceChildren(bars, labels);
   if (!peak) chart.append(el('p', 'cc-chart-empty', 'No screened messages in this period.'));
-  const tableRows = buckets.filter((_, i) => totals[i]).map(item => row([
+  const tableRows = buckets.filter((_, i) => sums[i]).map(item => row([
     el('td', '', bucketLabel(item.start, data.bucket, true)),
     ...CHART_OUTCOMES.map(([key]) => el('td', '', item[key] || 0)),
   ]));
   $('activity-table').replaceChildren(...(tableRows.length ? tableRows : [row([el('td', 'muted', 'No screened messages in this period.')], 5)]));
 }
-
-function showTip(event, item, total, bucket) {
-  const tip = $('activity-tip');
-  const title = bucket === 'hour'
-    ? `${bucketLabel(item.start, 'hour', true)} – ${bucketLabel(item.start + 3600, 'hour')}`
-    : bucketLabel(item.start, 'day', true);
-  tip.replaceChildren(el('strong', '', `${title} · ${total} message${total === 1 ? '' : 's'}`),
-    ...CHART_OUTCOMES.filter(([key]) => item[key]).map(([key, label]) => {
-      const line = el('span', `cc-tip-row tone-${key}`);
-      line.append(el('i'), el('span', '', label), el('b', '', item[key]));
-      return line;
-    }));
-  tip.hidden = false;
-  moveTip(event);
-}
-function moveTip(event) {
-  const tip = $('activity-tip');
-  const box = $('activity-chart').closest('.cc-activity').getBoundingClientRect();
-  const x = Math.min(event.clientX - box.left + 14, box.width - tip.offsetWidth - 8);
-  tip.style.left = `${Math.max(8, x)}px`;
-  tip.style.top = `${event.clientY - box.top + 14}px`;
-}
-function hideTip() { $('activity-tip').hidden = true; }
 
 function isoDay(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 
@@ -384,16 +287,6 @@ function choosePeriod(period, { save = true } = {}) {
 
 document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => choosePeriod(button.dataset.period)));
 
-function chooseView(view, { save = true } = {}) {
-  monitor.view = view === 'simple' ? 'simple' : 'chart';
-  document.querySelectorAll('[data-activity-view]').forEach(button => button.setAttribute('aria-checked', String(button.dataset.activityView === monitor.view)));
-  if (save && monitor.prefs.activity_view !== monitor.view) {
-    monitor.prefs.activity_view = monitor.view;
-    savePrefs(monitor.prefs).catch(() => {});       // remember the view quietly
-  }
-  if (monitor.activity) renderActivity(monitor.activity);
-}
-document.querySelectorAll('[data-activity-view]').forEach(button => button.addEventListener('click', () => chooseView(button.dataset.activityView)));
 $('period-apply').addEventListener('click', () => {
   const start = $('period-start').value; const end = $('period-end').value;
   if (!start || !end) { setMsg('period', 'Choose both dates.', 'err'); return; }
@@ -437,7 +330,7 @@ function renderReadiness() {
 const WIDGETS = [
   ['Overview', [['status', 'System status']]],
   ['Services', [['service_engine', 'Screening API'], ['service_database', 'Database'], ['service_sftp', 'Secure Transfer Gateway']]],
-  ['Messages', [['today', 'Today’s messages'], ['activity', 'Activity chart'], ['recent', 'Latest messages']]],
+  ['Messages', [['today', 'Today’s messages'], ['activity', 'Activity chart']]],
 ];
 const DEFAULT_PREFS = { hidden: [], refresh_seconds: 60, activity_period: 'day', activity_view: 'chart' };
 
@@ -565,7 +458,6 @@ document.addEventListener('visibilitychange', () => {
   setLive(true);
   renderReadiness();
   monitor.period = monitor.prefs.activity_period || 'day';
-  chooseView(monitor.prefs.activity_view, { save: false });
   document.querySelectorAll('[data-period]').forEach(button => button.setAttribute('aria-checked', String(button.dataset.period === monitor.period)));
   await loadConnectionInfo();
   refresh();

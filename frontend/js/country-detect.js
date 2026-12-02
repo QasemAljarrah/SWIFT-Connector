@@ -1,7 +1,7 @@
 'use strict';
 // =============================================================================
 // SWIFT Configuration · Local Country Detection
-// Settings, a live "try it" tester, extra country names and recent detections.
+// Settings, a live "try it" tester, extra country names and the detection totals.
 // Uses the shared helpers in cc-core.js.
 // =============================================================================
 
@@ -366,50 +366,15 @@ $('alias-form').addEventListener('submit', event => {
   });
 });
 
-// ── Recent detections ───────────────────────────────────────────────────────
+// ── Detection totals (the detections themselves are viewed in Case Result) ──
 async function loadRecent() {
-  const body = $('country-recent');
   try {
-    const data = await api('/api/country-detection/recent?limit=15');
-    const stats = data.stats || {};
+    const stats = (await api('/api/country-detection/recent?limit=1')).stats || {};
     const set = (key, value) => { const node = document.querySelector(`[data-cstat="${key}"]`); if (node) node.textContent = value; };
     set('detections', (stats.total ?? 0).toLocaleString());
     set('detections-detail', `${stats.held ?? 0} held · ${stats.messages ?? 0} messages · ${stats.countries ?? 0} countries`);
-    body.replaceChildren();
-    if (!data.items.length) {
-      const row = el('tr');
-      const cell = el('td', 'muted', 'No detections yet. They appear here as the gateway screens messages.');
-      cell.colSpan = 6;
-      row.append(cell);
-      body.append(row);
-      return;
-    }
-    for (const item of data.items) {
-      const row = el('tr');
-      const when = new Date(item.created_at);
-      const message = el('td');
-      message.append(el('strong', '', item.message_reference || `#${item.message_id ?? '–'}`), el('small', 'muted d-block', item.message_type || ''));
-      const countryCell = el('td');
-      countryCell.append(el('span', 'cc-cty-code', item.iso_alpha2), document.createTextNode(` ${item.country_name || ''}`),
-        el('small', 'muted d-block', item.risk_category || ''));
-      const conf = el('td');
-      conf.append(confidenceBar(item.confidence), el('b', 'ms-2', `${item.confidence}%`));
-      const sources = el('td', 'small', String(item.sources || '').split(',').filter(Boolean).map(code => SOURCE_LABELS[code] || code).join(', '));
-      const action = el('td');
-      action.append(el('span', `cc-action-pill ${String(item.action).toLowerCase()}`, COUNTRY_ACTIONS[item.action] || item.action));
-      row.append(el('td', 'small', Number.isNaN(when.getTime()) ? '' : when.toLocaleString()), message, countryCell, conf, sources, action);
-      body.append(row);
-    }
-  } catch (error) {
-    body.replaceChildren();
-    const row = el('tr');
-    const cell = el('td', 'muted', `Could not load detections: ${error.message}`);
-    cell.colSpan = 6;
-    row.append(cell);
-    body.append(row);
-  }
+  } catch (_) { /* totals stay "–" */ }
 }
-$('country-recent-refresh').addEventListener('click', event => withBusy(event.currentTarget, loadRecent));
 
 // ── Start ───────────────────────────────────────────────────────────────────
 renderSourcePills();

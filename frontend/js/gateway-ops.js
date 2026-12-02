@@ -1,7 +1,7 @@
 'use strict';
 // =============================================================================
 // System Configuration · Secure Transfer Gateway · Operations view:
-// connection status, manual sync, polling, inbox files and processed messages.
+// connection status, manual sync, polling, inbox files and the gateway totals.
 // Uses the shared helpers in cc-core.js.
 // =============================================================================
 
@@ -100,36 +100,12 @@ async function loadInbox() {
 
 const RESULT_LABELS = { CLEAN: ['Released', 'ok'], BLOCKED: ['Rejected', 'bad'], ON_HOLD: ['On hold', 'warn'] };
 
+// Gateway totals only (messages and their results are viewed in Case Result).
 async function loadHistory() {
-  const body = $('ops-history');
   try {
-    const data = await api('/api/sftp/history?limit=30');
+    const data = await api('/api/sftp/history?limit=1');
     setStats(data.stats);
-    const records = data.records || [];
-    if (!records.length) { gwEmpty(body, 8, 'No messages processed yet.'); return; }
-    body.replaceChildren(...records.map(item => {
-      const row = document.createElement('tr');
-      const [label, tone] = RESULT_LABELS[item.status] || [item.status || 'Error', 'bad'];
-      const result = document.createElement('td');
-      const pill = document.createElement('span');
-      pill.className = `cc-result-pill ${tone}`;
-      pill.textContent = label;
-      result.append(pill);
-      const hits = gwCell(item.detections_count || 0, item.detections_count ? 'text-danger fw-bold' : 'muted');
-      row.append(
-        gwCell(item.formatted_time, 'small muted text-nowrap'),
-        gwCell(item.filename || 'unknown', 'fw-semibold text-break'),
-        gwCell(item.message_type || 'MT', 'font-monospace small'),
-        gwCell(item.message_io || '?', 'font-monospace small'),
-        result,
-        gwCell(item.fields_count || 0),
-        hits,
-        gwCell(item.dest_path, 'font-monospace small muted text-break'));
-      return row;
-    }));
-  } catch (error) {
-    gwEmpty(body, 8, `Could not load the history: ${error.message}`, 'text-danger');
-  }
+  } catch (_) { /* totals stay "–" */ }
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────
@@ -152,7 +128,6 @@ $('ops-poll').addEventListener('click', event => withBusy(event.currentTarget, a
 }));
 
 $('ops-scan').addEventListener('click', event => withBusy(event.currentTarget, loadInbox));
-$('ops-refresh').addEventListener('click', event => withBusy(event.currentTarget, loadHistory));
 
 window.loadGatewayStatus = loadGatewayStatus;
 
