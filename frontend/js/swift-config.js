@@ -253,43 +253,83 @@ function revealType(type) {
   if (String(categoryOf(type)) !== category) setCategory(categoryOf(type));
 }
 
-// "Screened now" bar: every message type that is screened, MT and MX.
+// "Screened now" view: every message type that is screened, MT and MX, as a table.
 function renderScreenedStrip() {
   const root = $('screened-strip');
   root.replaceChildren();
-  const label = document.createElement('span');
-  label.className = 'cc-screened-label';
-  label.textContent = 'Screened now';
-  root.append(label);
   const on = Object.keys(rules.settings).filter(isOn)
     .sort((a, b) => familyOf(a).localeCompare(familyOf(b)) || a.localeCompare(b, undefined, { numeric: true }));
+  $('screened-count').textContent = String(on.length);
   if (!on.length) {
-    const none = document.createElement('span');
+    const none = document.createElement('p');
     none.className = 'cc-screened-none';
-    none.textContent = 'Nothing yet. Choose a message type below and turn it on.';
+    none.textContent = 'Nothing is screened yet. Open “Configure messages” and turn a message type on.';
     root.append(none);
     return;
   }
+  const cell = (tag, text, className = '') => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  };
+  const table = document.createElement('table');
+  table.className = 'cc-screened-table';
+  table.append(cell('caption', 'Message types screened now. Select a row to change its settings.', 'visually-hidden'));
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  for (const [label, className] of [['Type', ''], ['Name', ''], ['Format', ''], ['Fields', 'num'], ['Bank checks', ''], ['Minimum score', 'num']]) {
+    const th = cell('th', label, className);
+    th.scope = 'col';
+    headRow.append(th);
+  }
+  head.append(headRow);
+  const body = document.createElement('tbody');
   for (const type of on) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = `cc-screened-chip${familyOf(type) === 'MX' ? ' mx' : ''}`;
-    const count = fieldCount(type);
-    const code = document.createElement('strong');
-    code.textContent = type;
-    const detail = document.createElement('small');
-    detail.textContent = count ? `${count} field${count === 1 ? '' : 's'}` : 'bank checks';
-    chip.append(code, detail);
-    chip.title = rules.byType[type]?.title || type;
-    chip.addEventListener('click', () => {
+    const item = rules.settings[type];
+    const entry = rules.byType[type];
+    const row = document.createElement('tr');
+    row.tabIndex = 0;
+    row.setAttribute('aria-label', `${type}: change its settings`);
+    const checks = [item.detect_bic ? 'Bank names' : '', item.detect_country ? 'Bank country' : ''].filter(Boolean).join(' · ') || '—';
+    const score = item.minimum_score != null ? `${item.minimum_score}% (own)` : `${rules.minimumScore}%`;
+    row.append(cell('td', type, 'cc-screened-type'), cell('td', entry?.title || '—'),
+      cell('td', familyOf(type) === 'MX' ? 'MX · ISO 20022' : 'MT · SWIFT FIN'),
+      cell('td', String(fieldCount(type)), 'num'), cell('td', checks), cell('td', score, 'num'));
+    const open = () => {
+      showRulesView('configure');
       if (familyOf(type) !== rules.family) switchFamily(familyOf(type));
       revealType(type);
       selectType(type);
       $('type-editor').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
-    root.append(chip);
+    };
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+    body.append(row);
+  }
+  table.append(head, body);
+  root.append(table);
+}
+
+// The two views of the section: configure, and the list of what is screened now.
+function showRulesView(view) {
+  const screened = view === 'screened';
+  $('rules-screened-view').hidden = !screened;
+  $('rules-config-view').hidden = screened;
+  for (const [id, on] of [['view-configure', !screened], ['view-screened', screened]]) {
+    $(id).setAttribute('aria-selected', String(on));
+    $(id).tabIndex = on ? 0 : -1;
   }
 }
+$('view-configure').addEventListener('click', () => showRulesView('configure'));
+$('view-screened').addEventListener('click', () => showRulesView('screened'));
+document.querySelector('.cc-viewtabs').addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  const next = $('view-configure').getAttribute('aria-selected') === 'true' ? 'screened' : 'configure';
+  showRulesView(next);
+  $(next === 'screened' ? 'view-screened' : 'view-configure').focus();
+  event.preventDefault();
+});
 
 function selectType(type, focus = false) {
   rules.selected[rules.family] = type;
@@ -470,12 +510,25 @@ function setGlobalScore(value) {
   const score = clampScore(value);
   if (score === null) return;
   rules.minimumScore = score;
-  $('score-range').value = score;
-  $('score-input').value = score;
+  showScore(score);
   renderTypeScore();
   updateRulesSummary();
   refreshDirty();
 }
+/** Slider fill, number and a plain-language reading of the score. */
+function showScore(score) {
+  $('score-range').value = score;
+  $('score-input').value = score;
+  $('score-range').style.setProperty('--fill', `${score}%`);
+  const [label, help] = score >= 90 ? ['Strict', 'only very close names alert']
+    : score >= 80 ? ['Balanced', 'close names alert; fewer false alerts']
+      : score >= 70 ? ['Broad', 'more alerts, more false positives'] : ['Very broad', 'many alerts to review'];
+  const band = $('score-band');
+  band.textContent = `${label} · ${help}`;
+  band.dataset.band = label.toLowerCase().replace(' ', '-');
+}
+document.querySelectorAll('.cc-score-step').forEach(button => button.addEventListener('click',
+  () => setGlobalScore(rules.minimumScore + Number(button.dataset.step))));
 $('score-range').addEventListener('input', event => setGlobalScore(event.target.value));
 $('score-input').addEventListener('change', event => setGlobalScore(event.target.value));
 
@@ -530,10 +583,8 @@ async function loadRules() {
   for (const item of Object.values(rules.settings)) item.minimum_score = item.minimum_score ?? null;
   rules.minimumScore = config.minimum_score ?? 85;
   try { Object.assign(rules.category, JSON.parse(localStorage.getItem(CATEGORY_STORE) || '{}')); } catch (_) { /* default */ }
-  $('score-range').value = rules.minimumScore;
-  $('score-input').value = rules.minimumScore;
-  if (config.storage === 'database') setChip('rules-chip', 'Stored in PostgreSQL', 'ok');
-  else setChip('rules-chip', 'Local file (database unavailable)', 'warn');
+  showScore(rules.minimumScore);
+  showStorage(config.storage);
   switchFamily('MT');
   renderScreenedStrip();
   updateRulesSummary();
@@ -550,29 +601,22 @@ async function saveRules() {
     rules.settings = structuredClone(saved.types || {});
     for (const item of Object.values(rules.settings)) item.minimum_score = item.minimum_score ?? null;
     rules.minimumScore = saved.minimum_score ?? rules.minimumScore;
-    setChip('rules-chip', saved.storage === 'database' ? 'Stored in PostgreSQL' : 'Saved to local file', saved.storage === 'database' ? 'ok' : 'warn');
+    showStorage(saved.storage);
     afterRulesChange(true);
     markSaved('rules');
     setMsg('rules', `Saved: ${saved.message_types.length} message type(s) screened.`, 'ok');
   } catch (error) { setMsg('rules', error.message, 'err'); throw error; }
 }
 
-// Look of the rules section: chosen from the "Design" drop-down, remembered in this browser.
-// It changes only the styling (css/rules-designs.css), never the saved configuration.
-const DESIGN_STORE = 'swift_rules_design';
-const RULE_DESIGNS = ['classic', 'ledger', 'split', 'table'];   // a removed design falls back to classic
-function applyRulesDesign(design, remember = true) {
-  const value = RULE_DESIGNS.includes(design) ? design : 'classic';
-  $('panel-rules').dataset.design = value;
-  $('rules-design').value = value;
-  if (remember) { try { localStorage.setItem(DESIGN_STORE, value); } catch (_) { /* not remembered */ } }
+// Where the settings are kept: shown only when it is a problem (the database could not be used).
+function showStorage(storage) {
+  const chip = $('rules-chip');
+  chip.hidden = storage === 'database';
+  if (!chip.hidden) setChip('rules-chip', 'Saved to a local file: the database is unavailable', 'warn');
 }
-(function initRulesDesign() {
-  let saved = null;
-  try { saved = localStorage.getItem(DESIGN_STORE); } catch (_) { /* default */ }
-  applyRulesDesign(saved, false);
-  $('rules-design').addEventListener('change', event => applyRulesDesign(event.target.value));
-})();
+
+// The rules section always uses the Table · data grid design (css/rules-designs.css).
+$('panel-rules').dataset.design = 'table';
 
 registerSection('rules', 'SWIFT Message Configuration', rulesSnapshot, saveRules);
 $('rules-save').addEventListener('click', event => withBusy(event.currentTarget, () => saveRules().catch(() => {})));

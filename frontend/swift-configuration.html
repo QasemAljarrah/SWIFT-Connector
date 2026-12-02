@@ -7,7 +7,7 @@
   <link href="/static/css/style.css?v=12" rel="stylesheet">
   <link href="/static/css/theme.css?v=13" rel="stylesheet"><link href="/static/css/auth.css?v=6" rel="stylesheet">
   <link href="/static/css/settings.css?v=43" rel="stylesheet">
-  <link href="/static/css/rules-designs.css?v=11" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
+  <link href="/static/css/rules-designs.css?v=12" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -97,7 +97,6 @@
 <main id="main" tabindex="-1" class="container dashboard-shell cc-shell">
   <header class="cc-hero">
     <div>
-      <p class="eyebrow">SWIFT Configuration</p>
       <h1>SWIFT message configuration</h1>
     </div>
   </header>
@@ -128,28 +127,25 @@
   <div class="cc-panels">
 
       <!-- SWIFT Message Configuration -->
-      <section id="panel-rules" class="cc-section cc-panel info-card" data-section="rules" role="tabpanel" aria-labelledby="tab-rules" tabindex="-1" hidden>
-        <header class="cc-section-head">
-          <div>
-            <p class="cc-section-num">SWIFT Message Configuration</p>
-            <h2>Which messages and fields are screened</h2>
-          </div>
-          <div class="cc-rules-head-tools">
-            <label class="cc-design-pick" for="rules-design">
-              <span>Design</span>
-              <select id="rules-design" class="form-select form-select-sm">
-                <option value="classic">Classic · side list</option>
-                <option value="ledger">Ledger · compact register</option>
-                <option value="split">Split register · two columns</option>
-                <option value="table">Table · data grid</option>
-              </select>
-            </label>
-            <span class="cc-chip" id="rules-chip">Loading…</span>
-          </div>
+      <section id="panel-rules" class="cc-section cc-panel info-card" data-design="table" data-section="rules" role="tabpanel" aria-labelledby="tab-rules" tabindex="-1" hidden>
+        <header class="cc-section-head cc-rules-head">
+          <h2>Which messages and fields are screened</h2>
+          <span class="cc-chip" id="rules-chip" hidden></span>
         </header>
 
-        <div class="cc-screened" id="screened-strip" aria-label="Messages screened now"></div>
+        <div class="cc-viewtabs" role="tablist" aria-label="Message configuration views">
+          <button type="button" role="tab" id="view-configure" aria-controls="rules-config-view" aria-selected="true">Configure messages</button>
+          <button type="button" role="tab" id="view-screened" aria-controls="rules-screened-view" aria-selected="false" tabindex="-1">
+            Screened now <span class="cc-viewtabs-count ds-num" id="screened-count">0</span>
+          </button>
+        </div>
 
+        <div id="rules-screened-view" role="tabpanel" aria-labelledby="view-screened" hidden>
+          <p class="cc-screened-intro">Every message type that is screened now, MT and MX. Select one to change it.</p>
+          <div id="screened-strip"></div>
+        </div>
+
+        <div id="rules-config-view" role="tabpanel" aria-labelledby="view-configure">
         <div class="cc-rules-top">
           <div class="cc-segment" role="tablist" aria-label="Message family">
             <button type="button" role="tab" data-family="MT" aria-selected="true">
@@ -163,12 +159,23 @@
                   title="pacs.003, pacs.008, pacs.009, pacs.010, pain.001 and pain.008 with their recommended fields">
             Apply MX defaults
           </button>
-          <div class="cc-score">
-            <label for="score-range">Minimum match score</label>
-            <input type="range" class="form-range" id="score-range" min="0" max="100" step="1">
-            <div class="input-group input-group-sm cc-score-input">
-              <input type="number" class="form-control" id="score-input" min="0" max="100" step="1" aria-label="Minimum match score">
-              <span class="input-group-text">%</span>
+          <div class="cc-score-card">
+            <div class="cc-score-text">
+              <label for="score-range">Minimum match score</label>
+              <small>Alerts below this score are ignored.</small>
+            </div>
+            <div class="cc-score-control">
+              <div class="cc-score-slider">
+                <input type="range" class="form-range" id="score-range" min="0" max="100" step="1" aria-describedby="score-band">
+                <div class="cc-score-ticks" aria-hidden="true"><span>0</span><span>50</span><span>70</span><span>85</span><span>100</span></div>
+              </div>
+              <div class="cc-score-stepper">
+                <button type="button" class="cc-score-step" data-step="-1" aria-label="Lower the minimum score by 1">−</button>
+                <input type="number" class="form-control" id="score-input" min="0" max="100" step="1" aria-label="Minimum match score, percent">
+                <span class="cc-score-pct">%</span>
+                <button type="button" class="cc-score-step" data-step="1" aria-label="Raise the minimum score by 1">+</button>
+              </div>
+              <span class="cc-score-band" id="score-band"></span>
             </div>
           </div>
         </div>
@@ -234,6 +241,8 @@
               </details>
             </div>
           </div>
+        </div>
+
         </div>
 
         <footer class="cc-section-foot">
@@ -405,7 +414,7 @@
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
 <script src="/static/js/country-detect.js?v=5"></script>
-<script src="/static/js/swift-config.js?v=mxdef1"></script>
+<script src="/static/js/swift-config.js?v=view1"></script>
 <script src="/static/js/workspace.js?v=22"></script>
 </body>
 </html>
