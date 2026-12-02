@@ -361,6 +361,10 @@ function renderEditor() {
   $('editor-off').hidden = Boolean(item.enabled);
   $('editor-off-text').textContent = `${entry.type} is not screened.`;
   $('field-rows').classList.toggle('is-off', !item.enabled);
+  // Fields and extra checks appear only once the message is turned on for screening.
+  $('field-rows').hidden = !item.enabled;
+  document.querySelector('#editor-body .cc-pick-head').hidden = !item.enabled;
+  document.querySelector('#editor-body .cc-more').hidden = !item.enabled;
   $('editor-bic').checked = Boolean(item.detect_bic);
   $('editor-country').checked = Boolean(item.detect_country);
   $('editor-bic-title').textContent = text.bicTitle;
