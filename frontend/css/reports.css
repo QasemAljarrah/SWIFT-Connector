@@ -182,3 +182,54 @@
   .rp-table tr, .rp-kv div, .rp-findings li, .rp-tile { break-inside: avoid; }
   .rp-table thead { display: table-header-group; }
 }
+
+/* ══ Professional report document ═══════════════════════════════════════════ */
+.rp-header { margin-bottom: 18px; }
+.rp-catalog { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.rp-card { align-items: flex-start; gap: 12px; padding: 14px; }
+.rp-card-icon { display: grid; place-items: center; inline-size: 38px; block-size: 38px; flex: 0 0 auto; border-radius: 10px;
+  background: var(--ds-primary-soft); color: var(--ds-primary-text, var(--ds-primary)); font-size: 0; }
+.rp-card.active .rp-card-icon { background: var(--ds-primary); color: #fff; }
+.rp-card-text strong { font-size: 14px; }
+.rp-card-text span { font-size: 12px; line-height: 1.4; }
+.rp-options .rp-form { align-items: flex-end; }
+.rp-no-period { margin: 0; font-weight: 600; color: var(--ds-text-secondary); }
+
+.rp-doc { padding: 0; overflow: hidden; }
+.rp-doc-head { padding: 26px 32px 20px; border-bottom: 3px solid #2c3f5a; }
+.rp-doc-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.rp-doc-logo { block-size: 46px; inline-size: auto; }
+.rp-doc-class { padding: 4px 10px; border: 1px solid color-mix(in srgb, #be123c 40%, transparent); border-radius: 4px;
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #be123c; }
+[data-theme="dark"] .rp-doc-class { color: #fda4af; }
+.rp-doc-title { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.rp-doc-sub { margin: 4px 0 16px; color: var(--ds-text-secondary); }
+.rp-doc-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; margin: 0;
+  border: 1px solid var(--ds-border); border-radius: 8px; overflow: hidden; }
+.rp-doc-meta > div { padding: 8px 12px; border-inline-end: 1px solid var(--ds-border); background: var(--ds-surface-sunken); }
+.rp-doc-meta > div:last-child { border-inline-end: 0; }
+.rp-doc-meta dt { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ds-text-muted); }
+.rp-doc-meta dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-section { padding: 18px 32px; }
+.rp-section-title { padding-bottom: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--ds-border); font-size: 16px; font-weight: 700; }
+.rp-table-wrap { border: 1px solid var(--ds-border); border-radius: 8px; overflow-x: auto; }
+.rp-table { inline-size: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-table thead th { background: #2c3f5a; color: #f4f6fa; font-size: 12px; font-weight: 700; padding: 10px 12px; text-align: start; white-space: nowrap; border: 0; }
+[data-theme="dark"] .rp-table thead th { background: #23344d; }
+.rp-table tbody td { padding: 9px 12px; border-bottom: 1px solid color-mix(in srgb, var(--ds-border) 70%, transparent); }
+.rp-table tbody tr:nth-child(even) td { background: var(--ds-row-alt); }
+.rp-table td.num { text-align: end; font-variant-numeric: tabular-nums; }
+.rp-signoff { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding: 26px 32px 8px; }
+.rp-sign { display: grid; gap: 6px; }
+.rp-sign-line { block-size: 34px; border-bottom: 1px solid var(--ds-text-secondary); }
+.rp-sign-label { font-size: 12px; font-weight: 600; color: var(--ds-text-secondary); }
+.rp-doc-foot { padding: 12px 32px 18px; font-size: 11.5px; color: var(--ds-text-muted); border-top: 1px solid var(--ds-border); margin-top: 18px; }
+@media (max-width: 575.98px) { .rp-signoff { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+  .rp-doc-head { border-bottom-color: #2c3f5a !important; }
+  .rp-table thead th { background: #2c3f5a !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rp-table tbody tr:nth-child(even) td { background: #eef1f5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rp-section { break-inside: auto; }
+  .rp-table tr { break-inside: avoid; }
+  .rp-signoff { break-inside: avoid; }
+}

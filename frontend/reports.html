@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reports - SWIFT Screening Connector</title>
-<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=5" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=14" rel="stylesheet"><link href="/static/css/auth.css?v=7" rel="stylesheet"><link href="/static/css/reports.css?v=2" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=5" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=14" rel="stylesheet"><link href="/static/css/auth.css?v=7" rel="stylesheet"><link href="/static/css/reports.css?v=9" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
@@ -85,9 +85,7 @@
 <main id="main" tabindex="-1" class="container dashboard-shell rp-shell">
 
 <header class="rp-header">
-  <p class="eyebrow mb-1">Reports</p>
-  <h1 class="mb-1">Reports</h1>
-  <p class="rp-lede mb-0">Pick a report, choose a period if it needs one, and generate. Every report can be printed, saved as PDF or exported to CSV.</p>
+  <h1 class="mb-0">Reports</h1>
 </header>
 
 <section class="rp-catalog" id="report-catalog" role="radiogroup" aria-label="Report type">
@@ -112,7 +110,7 @@
         <button type="button" class="rp-preset" data-month="1">This month</button>
       </div>
     </div>
-    <p class="rp-no-period" id="no-period" hidden>This report shows the settings as they are right now; no period needed.</p>
+    <p class="rp-no-period" id="no-period" hidden>Current settings</p>
     <button type="submit" class="btn btn-primary rp-generate" id="generate">Generate report</button>
   </form>
   <div id="report-message" class="alert d-none mt-3 mb-0" role="status"></div>
@@ -124,8 +122,7 @@
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
     </div>
     <strong>No report yet</strong>
-    <span>Choose a report above and select <em>Generate report</em>.</span>
   </div>
 </section>
 </main>
-<script src="/static/js/reports.js?v=20261121-2"></script><script src="/static/js/workspace.js?v=24"></script></body></html>
+<script src="/static/js/reports.js?v=pro1"></script><script src="/static/js/workspace.js?v=24"></script></body></html>

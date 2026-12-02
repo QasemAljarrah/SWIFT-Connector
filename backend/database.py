@@ -1503,6 +1503,58 @@ class DatabaseStore:
         return {"risk": [{key: _json_safe(value) for key, value in row.items()} for row in risk],
                 "known": known, "cities": cities, "has_risk_table": has_risk, "has_bic_table": has_bic}
 
+    def report_decisions(self, date_from: date, date_to: date) -> dict[str, Any]:
+        """Release / block decisions recorded in the message history between two dates (inclusive)."""
+        engine = self._ready()
+        m = self._qualified("swift_messages")
+        h = self._qualified("swift_message_history")
+        params = {"date_from": date_from.isoformat(), "date_to": date_to.isoformat()}
+        try:
+            with engine.connect() as conn:
+                rows = conn.execute(text(
+                    f"SELECT h.event_at, h.event_type, h.actor, h.description, m.message_id, m.message_reference, "
+                    f"m.message_type, m.sender_bic, m.receiver_bic, "
+                    f"(SELECT min(x.event_at) FROM {h} x WHERE x.message_id = h.message_id "
+                    f" AND x.event_type IN ('SCREENING_COMPLETED','SCREENING_BATCH_COMPLETED')) AS screened_at "
+                    f"FROM {h} h JOIN {m} m ON m.message_id = h.message_id "
+                    f"WHERE h.event_type IN ('BANKBI_RELEASED','BANKBI_BLOCKED','MANUAL_RELEASED','MANUAL_BLOCKED') "
+                    f"AND h.event_at >= CAST(:date_from AS date) AND h.event_at < CAST(:date_to AS date) + 1 "
+                    f"ORDER BY h.event_at DESC, h.history_id DESC"), params).mappings().all()
+        except SQLAlchemyError as exc:
+            raise DatabaseUnavailable(f"Could not read the decisions ({type(exc).__name__}).") from exc
+        return {"decisions": [{key: _json_safe(value) for key, value in row.items()} for row in rows]}
+
+    def report_country_exposure(self, date_from: date, date_to: date) -> dict[str, Any]:
+        """High-risk country detections between two dates (inclusive), by country and by action."""
+        engine = self._country_ready()
+        table = self._qualified("country_detection_results")
+        params = {"date_from": date_from.isoformat(), "date_to": date_to.isoformat()}
+        period = "created_at >= CAST(:date_from AS date) AND created_at < CAST(:date_to AS date) + 1"
+
+        def rows(conn, sql: str) -> list[dict[str, Any]]:
+            return [{key: _json_safe(value) for key, value in row.items()}
+                    for row in conn.execute(text(sql), params).mappings().all()]
+        try:
+            with engine.connect() as conn:
+                totals = conn.execute(text(
+                    f"SELECT count(*) AS detections, count(DISTINCT message_id) AS messages, "
+                    f"count(DISTINCT iso_alpha2) AS countries, count(*) FILTER (WHERE action = 'HOLD') AS held "
+                    f"FROM {table} WHERE {period}"), params).mappings().first()
+                by_country = rows(conn,
+                    f"SELECT iso_alpha2, max(country_name) AS country_name, max(risk_category) AS risk_category, "
+                    f"max(risk_level) AS risk_level, count(*) AS detections, count(DISTINCT message_id) AS messages, "
+                    f"count(*) FILTER (WHERE action = 'HOLD') AS held, round(avg(confidence)) AS confidence "
+                    f"FROM {table} WHERE {period} GROUP BY iso_alpha2 ORDER BY detections DESC, iso_alpha2")
+                by_category = rows(conn,
+                    f"SELECT COALESCE(risk_category, 'Other') AS risk_category, count(*) AS detections, "
+                    f"count(DISTINCT message_id) AS messages FROM {table} WHERE {period} GROUP BY 1 ORDER BY 2 DESC")
+                by_action = rows(conn,
+                    f"SELECT action, count(*) AS detections FROM {table} WHERE {period} GROUP BY 1 ORDER BY 2 DESC")
+        except SQLAlchemyError as exc:
+            raise DatabaseUnavailable(f"Could not read the country detections ({type(exc).__name__}).") from exc
+        return {"totals": {key: int(value or 0) for key, value in (totals or {}).items()},
+                "by_country": by_country, "by_category": by_category, "by_action": by_action}
+
     def record_country_detections(self, message_id: int | None, message_type: str | None, reference: str | None,
                                   hits: list[dict[str, Any]]) -> int:
         if not hits:

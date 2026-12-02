@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 import logging
+import time
 from typing import Any, Callable
 
 from .database import DatabaseUnavailable
@@ -23,21 +24,30 @@ from .sftp_service import history_tracker, load_sftp_config
 logger = logging.getLogger("swift.reports")
 
 REPORTS = {
-    "configuration": {
-        "title": "SWIFT configuration",
-        "description": "Every connector setting in one document: matcher, message rules, SFTP routing, "
-                       "duplicate checks and reference data, with findings to review.",
-        "period": False,
-    },
     "activity": {
         "title": "Screening activity",
-        "description": "Volumes, hits, failures and the most frequent matches for a date range.",
+        "description": "Volumes, possible matches, failures and the most frequent matches.",
+        "period": True,
+    },
+    "decisions": {
+        "title": "Case decisions",
+        "description": "Released and blocked payments, who decided, and cases still waiting.",
+        "period": True,
+    },
+    "countries": {
+        "title": "High-risk country exposure",
+        "description": "High-risk countries found in screened messages, by country and action.",
         "period": True,
     },
     "duplicates": {
         "title": "Duplicate payments",
-        "description": "Messages flagged as possible duplicate payments in a date range, with the reason.",
+        "description": "Messages flagged as possible duplicate payments, with the reason.",
         "period": True,
+    },
+    "configuration": {
+        "title": "SWIFT configuration",
+        "description": "Every connector setting in one document, with findings to review.",
+        "period": False,
     },
 }
 
@@ -376,8 +386,122 @@ def duplicates_report(state: Any, date_from: date, date_to: date, generated_by: 
     return report
 
 
+# ── Case decisions ───────────────────────────────────────────────────────────
+
+DECISION_WORDS = {"BANKBI_RELEASED": ("Released", "BankBI"), "BANKBI_BLOCKED": ("Blocked", "BankBI"),
+                  "MANUAL_RELEASED": ("Released", "Manual"), "MANUAL_BLOCKED": ("Blocked", "Manual")}
+
+
+def _parse_time(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.astimezone()
+
+
+def _hours(delta_seconds: float) -> str:
+    hours = delta_seconds / 3600
+    return f"{hours:.1f} h" if hours < 48 else f"{hours / 24:.1f} days"
+
+
+def decisions_report(state: Any, date_from: date, date_to: date, generated_by: str | None = None) -> dict[str, Any]:
+    report = _envelope("decisions", generated_by, (date_from, date_to))
+    decisions = state.database.report_decisions(date_from, date_to)["decisions"]
+    released = sum(1 for row in decisions if DECISION_WORDS.get(row["event_type"], ("",))[0] == "Released")
+    blocked = len(decisions) - released
+    manual = sum(1 for row in decisions if row["event_type"].startswith("MANUAL_"))
+    waits = []
+    rows = []
+    for row in decisions:
+        outcome, source = DECISION_WORDS.get(row["event_type"], (row["event_type"], "—"))
+        decided, screened = _parse_time(row["event_at"]), _parse_time(row.get("screened_at"))
+        wait = (decided - screened).total_seconds() if decided and screened and decided >= screened else None
+        if wait is not None:
+            waits.append(wait)
+        rows.append([row["event_at"], row["message_reference"] or f"#{row['message_id']}", row["message_type"],
+                     f"{row['sender_bic'] or '?'} → {row['receiver_bic'] or '?'}", outcome, source,
+                     row.get("actor") or "—", _hours(wait) if wait is not None else "—"])
+    now = time.time()
+    held = history_tracker.pending_reviews()
+    held_rows = sorted(([record.get("formatted_time") or "—", record.get("filename") or "—", record.get("message_type") or "—",
+                         record.get("detections_count", 0), _hours(now - float(record.get("timestamp") or now))]
+                        for record in held), key=lambda item: item[0])
+    oldest = max((now - float(record.get("timestamp") or now) for record in held), default=0)
+
+    report["summary"] = [
+        {"label": "Decisions", "value": len(decisions)},
+        {"label": "Released", "value": released, "tone": "ok"},
+        {"label": "Blocked", "value": blocked, "tone": "risk" if blocked else "ok"},
+        {"label": "Decided by hand", "value": manual, "hint": "not decided in BankBI"},
+        {"label": "Average time to decide", "value": _hours(sum(waits) / len(waits)) if waits else "—"},
+        {"label": "Waiting now", "value": len(held), "tone": "warn" if held else "ok",
+         "hint": f"oldest {_hours(oldest)}" if held else "none on hold"},
+    ]
+    findings = report["findings"]
+    if not decisions:
+        findings.append({"level": "info", "text": "No release or block decisions in this period."})
+    if blocked:
+        findings.append({"level": "risk", "text": f"{blocked} payment(s) were blocked."})
+    if held and oldest > 24 * 3600:
+        findings.append({"level": "warn", "text": f"{len(held)} case(s) are waiting; the oldest for {_hours(oldest)}."})
+    elif held:
+        findings.append({"level": "info", "text": f"{len(held)} case(s) are waiting for a decision."})
+    if decisions and not blocked and not held:
+        findings.append({"level": "ok", "text": "Every held case in this period was decided."})
+    report["sections"] = [
+        table("Decisions", ["Decided", "Payment", "Type", "Sender → receiver", "Outcome", "Decided in", "By", "Time to decide"],
+              rows, "decisions", empty="No decisions in this period."),
+        table("Waiting for a decision", ["Held since", "File", "Type", "Alerts", "Waiting"], held_rows, "waiting",
+              "Cases on hold right now, oldest first; not limited to the selected period.", "No cases are waiting."),
+    ]
+    return report
+
+
+# ── High-risk country exposure ───────────────────────────────────────────────
+
+ACTION_WORDS = {"HOLD": "Held for review", "FLAG": "Flagged", "LOG": "Logged only"}
+
+
+def country_exposure_report(state: Any, date_from: date, date_to: date, generated_by: str | None = None) -> dict[str, Any]:
+    report = _envelope("countries", generated_by, (date_from, date_to))
+    data = state.database.report_country_exposure(date_from, date_to)
+    totals = data["totals"]
+    report["summary"] = [
+        {"label": "Detections", "value": totals.get("detections", 0), "tone": "warn" if totals.get("detections") else "ok"},
+        {"label": "Messages involved", "value": totals.get("messages", 0)},
+        {"label": "Countries", "value": totals.get("countries", 0)},
+        {"label": "Held for review", "value": totals.get("held", 0), "tone": "risk" if totals.get("held") else "ok"},
+    ]
+    findings = report["findings"]
+    if not totals.get("detections"):
+        findings.append({"level": "ok", "text": "No high-risk countries were found in screened messages in this period."})
+    else:
+        top = data["by_country"][0]
+        findings.append({"level": "warn", "text": f"Most frequent: {top['country_name'] or top['iso_alpha2']} "
+                                                  f"({top['detections']} detection(s) in {top['messages']} message(s))."})
+        if totals.get("held"):
+            findings.append({"level": "risk", "text": f"{totals['held']} detection(s) put a message on hold."})
+    report["sections"] = [
+        table("By country", ["Country", "Code", "Risk list", "Level", "Detections", "Messages", "Held", "Avg. confidence"],
+              [[row["country_name"] or "—", row["iso_alpha2"], row["risk_category"] or "—", row["risk_level"] or "—",
+                row["detections"], row["messages"], row["held"], f"{int(row['confidence'] or 0)}%"]
+               for row in data["by_country"]], "by-country", empty="No detections in this period."),
+        table("By risk list", ["Risk list", "Detections", "Messages"],
+              [[row["risk_category"], row["detections"], row["messages"]] for row in data["by_category"]],
+              "by-category", empty="No detections in this period."),
+        table("By action", ["Action", "Detections"],
+              [[ACTION_WORDS.get(row["action"], row["action"]), row["detections"]] for row in data["by_action"]],
+              "by-action", empty="No detections in this period."),
+    ]
+    return report
+
+
 BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
     "configuration": configuration_report, "activity": activity_report, "duplicates": duplicates_report,
+    "decisions": decisions_report, "countries": country_exposure_report,
 }
 
 
