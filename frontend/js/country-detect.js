@@ -1,7 +1,7 @@
 'use strict';
 // =============================================================================
 // SWIFT Configuration · Local Country Detection
-// Settings, a live "try it" tester, extra country names and the detection totals.
+// Settings, extra country names and the detection totals.
 // Uses the shared helpers in cc-core.js.
 // =============================================================================
 
@@ -146,8 +146,10 @@ async function loadCountry() {
   country.config = data.config;
   country.overview = data.overview;
   country.storage = data.storage;
+  // Where the settings are kept is shown only when it is a problem.
+  $('country-chip').hidden = !data.error && data.storage === 'database';
   if (data.error) setChip('country-chip', 'Reference data unavailable', 'bad');
-  else setChip('country-chip', data.storage === 'database' ? 'Stored in PostgreSQL' : 'Local file (database unavailable)', data.storage === 'database' ? 'ok' : 'warn');
+  else if (data.storage !== 'database') setChip('country-chip', 'Saved to a local file: the database is unavailable', 'warn');
   if (data.error) setMsg('country', data.error, 'err');
   renderCountryStats();
   writeCountryForm(country.config);
@@ -161,7 +163,8 @@ async function saveCountry() {
     const result = await send('/api/country-detection', 'POST', readCountryForm());
     country.config = result.config;
     country.storage = result.storage;
-    setChip('country-chip', result.storage === 'database' ? 'Stored in PostgreSQL' : 'Saved to local file', result.storage === 'database' ? 'ok' : 'warn');
+    $('country-chip').hidden = result.storage === 'database';
+    if (result.storage !== 'database') setChip('country-chip', 'Saved to a local file: the database is unavailable', 'warn');
     markSaved('country');
     setMsg('country', 'Saved. New messages use these settings straight away.', 'ok');
   } catch (error) { setMsg('country', error.message, 'err'); throw error; }
@@ -169,78 +172,6 @@ async function saveCountry() {
 
 registerSection('country', 'Local Country Detection', () => JSON.stringify(readCountryForm()), saveCountry);
 $('country-save').addEventListener('click', event => withBusy(event.currentTarget, () => saveCountry().catch(() => {})));
-
-// ── Try it ──────────────────────────────────────────────────────────────────
-const COUNTRY_SAMPLE = `{1:F01JOBKJOAXAXXX0000000000}{2:I103MELIIRTHXXXXN}{4:
-:20:SAMPLE-LCD-01
-:23B:CRED
-:32A:250115IRR250000000,
-:50K:/JO71JOBK0010000000000131000302
-OMAR KHALED
-AMMAN JORDAN
-:57A:BMJIIRTHXXX
-:59:/IR820540102680020817909002
-PARS TRADING CO
-NO 12 VALI ASR AVE TEHRAN IR
-:70:INVOICE 4471 GOODS VIA N0RTH KOREA
-:77B:/BENEFRES/IR//
-:71A:OUR
--}`;
-
-function confidenceBar(value) {
-  const bar = el('span', 'cc-conf');
-  const fill = el('span');
-  fill.style.width = `${value}%`;
-  bar.append(fill);
-  return bar;
-}
-
-function renderTestResult(report) {
-  const root = $('country-test-result');
-  root.replaceChildren();
-  if (!report.enabled) {
-    root.append(el('p', 'small muted mb-0', 'Local country detection is switched off.'));
-    return;
-  }
-  const summary = el('div', `cc-result-head ${report.action ? `is-${report.action.toLowerCase()}` : 'is-clear'}`);
-  summary.append(
-    el('strong', '', report.action ? `${COUNTRY_ACTIONS[report.action]}: ${report.headline}` : 'No risk country found'),
-    el('small', 'muted', `${report.countries.length} countr${report.countries.length === 1 ? 'y' : 'ies'} seen · ${report.signal_count ?? 0} clues · ${report.elapsed_ms} ms`));
-  root.append(summary);
-  for (const item of report.countries) {
-    const card = el('details', `cc-cty${item.is_hit ? ' hit' : ''}`);
-    card.open = item.is_hit;
-    const head = el('summary');
-    const code = el('span', 'cc-cty-code', item.iso2);
-    const name = el('span', 'cc-cty-name');
-    name.append(el('strong', '', item.country),
-      el('small', 'muted', item.on_list ? `${item.risk_category}${item.ignored ? ' · ignored' : ''}` : 'Not on the risk list'));
-    const conf = el('span', 'cc-cty-conf');
-    conf.append(confidenceBar(item.confidence), el('b', '', `${item.confidence}%`));
-    const action = el('span', `cc-action-pill ${item.action ? item.action.toLowerCase() : 'none'}`,
-      item.action ? COUNTRY_ACTIONS[item.action] : item.on_list ? 'Below threshold' : 'Info');
-    head.append(code, name, conf, action);
-    const list = el('ul', 'cc-cty-signals');
-    for (const signal of item.signals) {
-      const li = el('li');
-      li.append(el('span', 'cc-src', SOURCE_LABELS[signal.source] || signal.source),
-        el('code', '', signal.field), el('span', '', signal.detail), el('em', '', `${signal.confidence}%`));
-      list.append(li);
-    }
-    card.append(head, list);
-    root.append(card);
-  }
-}
-
-$('country-sample').addEventListener('click', () => { $('country-test-input').value = COUNTRY_SAMPLE; });
-$('country-test').addEventListener('click', event => withBusy(event.currentTarget, async () => {
-  setMsg('country-test', 'Detecting…', 'busy');
-  try {
-    const report = await send('/api/country-detection/test', 'POST', { raw_message: $('country-test-input').value, config: readCountryForm() });
-    renderTestResult(report);
-    setMsg('country-test', '', '');
-  } catch (error) { setMsg('country-test', error.message, 'err'); }
-}));
 
 // ── Excluded countries ──────────────────────────────────────────────────────
 // Directory names are stored in capitals ("JORDAN"); show them as "Jordan".
@@ -380,6 +311,7 @@ async function loadRecent() {
 renderSourcePills();
 (async function initCountry() {
   try { await loadCountry(); } catch (error) {
+    $('country-chip').hidden = false;
     setChip('country-chip', 'Unavailable', 'bad');
     setMsg('country', `Could not load: ${error.message}`, 'err');
   }

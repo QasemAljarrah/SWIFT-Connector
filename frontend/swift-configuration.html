@@ -6,7 +6,7 @@
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=5" rel="stylesheet">
   <link href="/static/css/style.css?v=12" rel="stylesheet">
   <link href="/static/css/theme.css?v=13" rel="stylesheet"><link href="/static/css/auth.css?v=6" rel="stylesheet">
-  <link href="/static/css/settings.css?v=43" rel="stylesheet">
+  <link href="/static/css/settings.css?v=45" rel="stylesheet">
   <link href="/static/css/rules-designs.css?v=13" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
   <script>
     (function(){
@@ -290,12 +290,18 @@
 
       <!-- Local Country Detection -->
       <section id="panel-country" class="cc-section cc-panel info-card" data-section="country" role="tabpanel" aria-labelledby="tab-country" tabindex="-1" hidden>
-        <header class="cc-section-head">
+        <header class="cc-section-head cc-country-head">
           <div>
-            <p class="cc-section-num">Local Country Detection</p>
             <h2>Find high-risk countries in every message</h2>
+            <p class="cc-step-help mb-0">Messages that involve a country on your high-risk list are flagged or held, as you choose below.</p>
           </div>
-          <span class="cc-chip" id="country-chip">Loading…</span>
+          <div class="cc-country-headtools">
+            <span class="cc-chip" id="country-chip">Loading…</span>
+            <div class="form-check form-switch cc-switch-lg mb-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="country-enabled">
+              <label class="form-check-label" for="country-enabled"><strong>Country detection on</strong></label>
+            </div>
+          </div>
         </header>
 
         <div class="cc-country-stats" id="country-stats">
@@ -305,14 +311,13 @@
           <div class="cc-stat warn"><em>Detections · 30 days</em><strong data-cstat="detections">–</strong><small data-cstat="detections-detail">&nbsp;</small></div>
         </div>
 
-        <div class="cc-country-master">
-          <div class="form-check form-switch cc-switch-lg mb-0">
-            <input class="form-check-input" type="checkbox" role="switch" id="country-enabled">
-            <label class="form-check-label" for="country-enabled"><strong>Local country detection is on</strong></label>
-          </div>
-        </div>
-
-        <div class="cc-country-modes" id="country-modes">
+        <div class="cc-steps">
+        <section class="cc-step">
+          <div class="cc-step-num" aria-hidden="true">1</div>
+          <div class="cc-step-body">
+            <h3>What to check</h3>
+            <p class="cc-step-help">Choose where the connector looks for countries. You can use one or both.</p>
+            <div class="cc-country-modes" id="country-modes">
           <label class="cc-big-option">
             <input class="form-check-input" type="checkbox" id="country-bic">
             <span class="cc-big-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="21" x2="21" y2="21"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="5 6 12 3 19 6"/><line x1="4" y1="10" x2="4" y2="21"/><line x1="20" y1="10" x2="20" y2="21"/><line x1="9" y1="14" x2="9" y2="17"/><line x1="15" y1="14" x2="15" y2="17"/></svg></span>
@@ -330,25 +335,36 @@
               <span class="cc-source-pills" id="country-sources"></span>
             </span>
           </div>
-        </div>
-
-        <div class="cc-country-grid">
-          <div class="cc-country-box">
-            <h3>What to do when a risk country is found</h3>
+            </div>
+          </div>
+        </section>
+        <section class="cc-step">
+          <div class="cc-step-num" aria-hidden="true">2</div>
+          <div class="cc-step-body">
+            <h3>When a risk country is found</h3>
+            <p class="cc-step-help">What happens to the message, for each risk level.</p>
             <div id="country-actions" class="cc-country-actions"></div>
           </div>
-          <div class="cc-country-box">
-            <h3>Sensitivity</h3>
+        </section>
+        <section class="cc-step">
+          <div class="cc-step-num" aria-hidden="true">3</div>
+          <div class="cc-step-body">
+            <h3>How sure it must be</h3>
+            <p class="cc-step-help">Lower catches more; higher gives fewer false alarms.</p>
             <div class="cc-sens">
               <input type="range" class="form-range" id="country-threshold" min="50" max="95" step="5" aria-label="Minimum confidence">
               <div class="cc-sens-scale"><span>Catch more</span><strong id="country-threshold-value">70%</strong><span>Fewer false alarms</span></div>
               <small class="muted" id="country-threshold-help"></small>
             </div>
-            <div class="cc-exclude mt-3">
-              <div class="cc-exclude-head">
-                <label class="form-label mb-0" for="exclude-country">Excluded countries</label>
-                <span class="cc-exclude-count" id="exclude-count">0</span>
-              </div>
+          </div>
+        </section>
+        <section class="cc-step">
+          <div class="cc-step-num" aria-hidden="true">4</div>
+          <div class="cc-step-body">
+            <h3>Countries to ignore</h3>
+            <p class="cc-step-help">Countries that never raise a hit, even when they appear in a message.</p>
+            <div class="cc-exclude">
+              <div class="cc-exclude-head"><label class="form-label mb-0" for="exclude-country">Excluded countries</label><span class="cc-exclude-count" id="exclude-count">0</span></div>
               <div class="cc-exclude-add">
                 <select id="exclude-country" class="form-select form-select-sm" aria-label="Country to exclude"></select>
                 <button type="button" class="btn btn-sm btn-outline-primary" id="exclude-add">Add to excluded</button>
@@ -356,6 +372,7 @@
               <ul class="cc-exclude-list" id="exclude-list" aria-live="polite"></ul>
             </div>
           </div>
+        </section>
         </div>
 
         <footer class="cc-section-foot">
@@ -363,20 +380,12 @@
           <button type="button" class="btn btn-primary" id="country-save">Save country detection</button>
         </footer>
 
-        <div class="cc-country-tools">
-          <section class="cc-country-box cc-try">
-            <h3>Try it on a message</h3>
-            <textarea id="country-test-input" class="form-control" rows="8" spellcheck="false" placeholder="{1:F01...}{2:I103...}{4:&#10;:20:REF&#10;:59:/IR82...&#10;-}"></textarea>
-            <div class="d-flex gap-2 mt-2 align-items-center flex-wrap">
-              <button type="button" class="btn btn-outline-primary btn-sm" id="country-test">Detect countries</button>
-              <button type="button" class="btn btn-link btn-sm" id="country-sample">Load a sample</button>
-              <span class="cc-msg" id="country-test-msg" role="status"></span>
-            </div>
-            <div id="country-test-result" class="cc-country-result"></div>
-          </section>
-
-          <section class="cc-country-box">
-            <h3>Extra names for risk countries</h3>
+        <div class="cc-steps cc-steps-after">
+        <section class="cc-step">
+          <div class="cc-step-num" aria-hidden="true">5</div>
+          <div class="cc-step-body">
+            <h3>Other names for countries</h3>
+            <p class="cc-step-help">Extra spellings, cities or nationalities to look for, e.g. PERSIA for Iran. Saved as soon as you add them.</p>
             <form class="cc-alias-form" id="alias-form">
               <select id="alias-country" class="form-select form-select-sm" aria-label="Country" required></select>
               <input id="alias-text" class="form-control form-control-sm" placeholder="Name, e.g. PERSIA" aria-label="Alias" required maxlength="150">
@@ -388,7 +397,8 @@
             </form>
             <span class="cc-msg" id="alias-msg" role="status"></span>
             <ul class="cc-alias-list" id="alias-list"></ul>
-          </section>
+          </div>
+        </section>
         </div>
 
       </section>
@@ -401,7 +411,7 @@
   </div>
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
-<script src="/static/js/country-detect.js?v=norecent"></script>
+<script src="/static/js/country-detect.js?v=steps2"></script>
 <script src="/static/js/swift-config.js?v=toggle1"></script>
 <script src="/static/js/workspace.js?v=23"></script>
 </body>
