@@ -289,7 +289,8 @@ def test_case_result_filters_are_listed_and_bad_values_are_refused():
     assert bad.status_code == 422 and "0 to 100" in bad.json()["detail"]
     prefs = client.put("/api/me/preferences/case-filters", headers={"X-CSRF-Token": client.get("/api/auth/csrf").json()["csrf_token"]},
                        json={"fields": ["watchlist", "nonsense"], "custom": True})
-    assert prefs.status_code == 200 and prefs.json()["value"]["fields"] == ["watchlist"]
+    from backend.case_filters import DEFAULT_FIELDS
+    assert prefs.status_code == 200 and prefs.json()["value"]["fields"] == [*DEFAULT_FIELDS, "watchlist"]
 
 
 def test_case_list_needs_case_rights_and_checks_its_sort():

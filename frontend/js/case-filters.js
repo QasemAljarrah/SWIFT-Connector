@@ -40,6 +40,8 @@
     } catch (_) { fields = [...defaults]; }
     for (const key of Object.keys(fromUrl)) if (byId(key) && !QUICK.has(key) && !fields.includes(key)) fields.push(key);
     fields = fields.filter(id => byId(id) && !QUICK.has(id));
+    // The default filters are the main filters: always shown, first.
+    fields = [...defaults.filter(byId), ...fields.filter(id => !defaults.includes(id))];
     render();
   }
 
@@ -112,7 +114,8 @@
     remove.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
     remove.addEventListener('click', () => removeField(field.id));
     const head = h('div', 'cx-fctl-head');
-    head.append(label, remove);
+    head.append(label);
+    if (!defaults.includes(field.id)) head.append(remove);     // default filters cannot be removed
     input.addEventListener('input', () => box.classList.toggle('has-value', Boolean(input.value)));
     input.addEventListener('change', () => box.classList.toggle('has-value', Boolean(input.value)));
     box.append(head, input);
@@ -214,6 +217,7 @@
   }
 
   function removeField(id) {
+    if (defaults.includes(id)) return;
     const index = fields.indexOf(id);
     fields = fields.filter(field => field !== id);
     const hadValue = Boolean(state.filters[id]);

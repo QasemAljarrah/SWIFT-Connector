@@ -42,13 +42,12 @@ def clean_control_center(raw: Any) -> dict[str, Any]:
 def clean_case_filters(raw: Any) -> dict[str, Any]:
     """Which Case results filter fields a user shows, in their order.
 
-    The default filters always apply, unless the user changed them on the page ("custom": true).
-    Lists saved before this flag existed count as not changed, so they follow the current default."""
+    The default filters are the main filters: always shown, first, and not removable. A user may add
+    extra fields after them ("custom": true); lists saved before the flag existed get the defaults only."""
     from .case_filters import DEFAULT_FIELDS, clean_field_list
     raw = raw if isinstance(raw, dict) else {}
-    if not raw.get("custom"):
-        return {"fields": list(DEFAULT_FIELDS), "custom": False}
-    return {"fields": clean_field_list(raw.get("fields")), "custom": True}
+    extras = [field for field in clean_field_list(raw.get("fields")) if field not in DEFAULT_FIELDS]         if raw.get("custom") else []
+    return {"fields": [*DEFAULT_FIELDS, *extras], "custom": bool(extras)}
 
 
 def clean_case_table(raw: Any) -> dict[str, Any]:

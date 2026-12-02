@@ -56,9 +56,9 @@ def test_each_user_keeps_their_own_filter_fields(tmp_path):
     prefs = UserPreferences(tmp_path / "prefs.json")
     assert prefs.get("ana", "case-filters")["fields"] == cf.DEFAULT_FIELDS
     saved = prefs.set("ana", "case-filters", {"fields": ["watchlist", "bogus", "score_min", "watchlist"], "custom": True})
-    assert saved == {"fields": ["watchlist", "score_min"], "custom": True}  # unknown and repeated ids dropped
+    assert saved == {"fields": [*cf.DEFAULT_FIELDS, "watchlist", "score_min"], "custom": True}  # defaults first; extras after
     assert prefs.get("bob", "case-filters")["fields"] == cf.DEFAULT_FIELDS  # another user is unaffected
-    assert prefs.set("ana", "case-filters", {"fields": [], "custom": True})["fields"] == []  # a user may remove every filter
+    assert prefs.set("ana", "case-filters", {"fields": [], "custom": True})["fields"] == cf.DEFAULT_FIELDS  # defaults stay
     # Not changed by the user (or saved before the flag existed): the current default always applies.
     assert prefs.set("ana", "case-filters", {"fields": ["watchlist"]})["fields"] == cf.DEFAULT_FIELDS
     assert prefs.set("ana", "case-filters", {"custom": False})["fields"] == cf.DEFAULT_FIELDS
