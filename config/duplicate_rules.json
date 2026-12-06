@@ -1,6 +1,6 @@
 {
   "exact_hash_enabled": false,
-  "trn_reference_enabled": false,
+  "trn_reference_enabled": true,
   "uetr_enabled": false,
   "pde_pdm_enabled": false,
   "financial_attributes_enabled": false,

@@ -69,8 +69,10 @@ class Settings:
     session_cookie_name: str = "swift_session"
     session_ttl_seconds: int = 3600
     # Sign a user out after this much inactivity (0 disables) and warn them first.
-    session_idle_timeout_seconds: int = 900
+    session_idle_timeout_seconds: int = 1800
     session_idle_warning_seconds: int = 60
+    # Where administrators' session settings are kept (Users & permissions page); None keeps them in memory.
+    security_settings_path: str | None = None
     pg_host: str = "localhost"
     pg_port: int = 5432
     pg_database: str = "swift_screening"
@@ -185,11 +187,11 @@ class Settings:
 
         # Inactivity timeout. 0 disables it; otherwise at least 2 minutes so the
         # browser's once-a-minute activity ping can keep active users signed in.
-        idle_raw = session_cfg.get("idle_timeout_minutes", os.getenv("SESSION_IDLE_TIMEOUT_MINUTES", 15))
+        idle_raw = session_cfg.get("idle_timeout_minutes", os.getenv("SESSION_IDLE_TIMEOUT_MINUTES", 30))
         try:
             idle_minutes = float(idle_raw)
         except (ValueError, TypeError):
-            idle_minutes = 15.0
+            idle_minutes = 30.0
         idle_timeout = 0 if idle_minutes <= 0 else max(120, int(idle_minutes * 60))
         try:
             idle_warning = int(session_cfg.get("idle_warning_seconds", 60))
@@ -216,6 +218,7 @@ class Settings:
             session_ttl_seconds=session_ttl,
             session_idle_timeout_seconds=idle_timeout,
             session_idle_warning_seconds=idle_warning,
+            security_settings_path=str(DATA_DIR / "security_settings.json"),
             pg_host=pg_host,
             pg_port=pg_port,
             pg_database=pg_database,

@@ -229,6 +229,9 @@ function renderExcluded() {
 $('exclude-add').addEventListener('click', () => {
   const iso2 = $('exclude-country').value;
   if (!iso2) { setMsg('country', 'Choose the country to exclude first.', 'err'); $('exclude-country').focus(); return; }
+  const info = countryInfo(iso2);
+  if (info.on_list && !window.confirm(`${info.name} is on the high-risk list (${info.category || 'risk list'}). `
+    + 'Excluding it means its banks and mentions are never flagged. Exclude it anyway?')) return;
   if (!country.excluded.includes(iso2)) country.excluded.push(iso2);
   renderExcluded();
   setMsg('country', `${countryInfo(iso2).name} added to excluded countries. Save to apply.`, 'ok');

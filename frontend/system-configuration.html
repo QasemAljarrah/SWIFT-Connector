@@ -5,8 +5,8 @@
   <title>System Configuration - SWIFT Screening Connector</title>
   <link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=5" rel="stylesheet">
   <link href="/static/css/style.css?v=12" rel="stylesheet">
-  <link href="/static/css/theme.css?v=14" rel="stylesheet"><link href="/static/css/auth.css?v=7" rel="stylesheet">
-  <link href="/static/css/settings.css?v=43" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
+  <link href="/static/css/theme.css?v=14" rel="stylesheet"><link href="/static/css/auth.css?v=9" rel="stylesheet">
+  <link href="/static/css/settings.css?v=47" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">
   <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -122,6 +122,11 @@
         <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4 3 9 3"/><path d="M3 11v8c0 1.66 4 3 9 3"/><path d="m16 16 3 3 3-3"/><path d="M19 12v7"/></svg></span>
         <span class="cc-tab-text"><strong>Oracle Export</strong><small>Send results to Oracle</small></span>
         <span class="cc-tab-state" aria-hidden="true"></span><span class="cc-dirty-dot" title="Unsaved changes"></span>
+      </button>
+      <button type="button" role="tab" class="cc-tab" id="tab-oracleinstall" data-tab="oracleinstall" aria-controls="panel-oracleinstall">
+        <span class="cc-tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M12 9v8"/><path d="m8.5 13.5 3.5 3.5 3.5-3.5"/></svg></span>
+        <span class="cc-tab-text"><strong>Install on Oracle</strong><small>Create the database tables</small></span>
+        <span class="cc-tab-state" aria-hidden="true"></span>
       </button>
     </div>
   </div>
@@ -524,6 +529,70 @@
 
       </section>
       <!-- Oracle Export: automatic sending of screening results to Oracle (moved from /oracle-export) -->
+      <section id="panel-oracleinstall" class="cc-section cc-panel info-card oi-shell" role="tabpanel" aria-labelledby="tab-oracleinstall" tabindex="-1" hidden>
+        <header class="cc-section-head"><h2>Install the database tables on Oracle</h2></header>
+        <ol class="oi-steps" aria-label="Steps">
+          <li data-step="1" class="current"><span>1</span>Start</li>
+          <li data-step="2"><span>2</span>Tables</li>
+          <li data-step="3"><span>3</span>Review script</li>
+          <li data-step="4"><span>4</span>Install &amp; verify</li>
+        </ol>
+
+        <section class="oi-pane" data-pane="1">
+          <div class="oi-choice" role="radiogroup" aria-label="Oracle connection">
+            <label class="oi-option"><input type="radio" name="oi-conn" value="download" checked><span><strong>Just download the SQL scripts</strong><small>No Oracle connection needed: hand the files to your DBA or run them yourself</small></span></label>
+            <label class="oi-option"><input type="radio" name="oi-conn" value="export"><span><strong>Use the Oracle Export connection</strong><small id="oi-export-conn">–</small></span></label>
+            <label class="oi-option"><input type="radio" name="oi-conn" value="other"><span><strong>Another Oracle user</strong><small>For example the schema owner, with the right to create tables</small></span></label>
+          </div>
+          <div class="oi-fields" id="oi-download-opts">
+            <label>Oracle version<select class="form-select" id="oi-version"><option value="128">12.2 or later (19c, 21c, 23ai)</option><option value="30">12.1 or older (names up to 30 characters)</option></select></label>
+          </div>
+          <div class="oi-fields" id="oi-other" hidden>
+            <label>Connection string<input class="form-control" id="oi-dsn" placeholder="host:1521/service" autocomplete="off"></label>
+            <label>User name<input class="form-control" id="oi-user" autocomplete="off"></label>
+            <label>Password<input class="form-control" id="oi-pass" type="password" autocomplete="new-password"></label>
+          </div>
+          <div class="oi-actions"><button type="button" class="btn btn-primary" id="oi-check">Continue</button><span class="cc-msg" id="oi-check-msg" role="status"></span></div>
+          <dl class="oi-facts" id="oi-target" hidden></dl>
+        </section>
+
+        <section class="oi-pane" data-pane="2" hidden>
+          <div class="oi-tables-head"><strong id="oi-table-count">Tables</strong>
+            <button type="button" class="btn btn-link btn-sm" id="oi-all">Select all</button><button type="button" class="btn btn-link btn-sm" id="oi-none">Clear</button></div>
+          <div class="oi-tables" id="oi-tables"></div>
+          <div class="oi-fields">
+            <label>Table name prefix<input class="form-control" id="oi-prefix" maxlength="20" placeholder="optional, e.g. SWC_"></label>
+            <label id="oi-ts-pick">Tablespace<select class="form-select" id="oi-tablespace"><option value="">Default</option></select></label>
+            <label id="oi-ts-type" hidden>Tablespace<input class="form-control" id="oi-tablespace-name" maxlength="30" placeholder="optional, e.g. USERS" autocomplete="off"></label>
+          </div>
+          <div class="oi-checks">
+            <label><input class="form-check-input" type="checkbox" id="oi-indexes" checked> Indexes</label>
+            <label><input class="form-check-input" type="checkbox" id="oi-fks" checked> Foreign keys</label>
+            <label id="oi-skip-label"><input class="form-check-input" type="checkbox" id="oi-skip" checked> Leave existing tables unchanged</label>
+          </div>
+          <div class="oi-actions"><button type="button" class="btn btn-outline-secondary" data-back="1">Back</button><button type="button" class="btn btn-primary" id="oi-build">Build script</button><span class="cc-msg" id="oi-build-msg" role="status"></span></div>
+        </section>
+
+        <section class="oi-pane" data-pane="3" hidden>
+          <div class="oi-counts" id="oi-counts"></div>
+          <details class="oi-notes" id="oi-notes-box"><summary id="oi-notes-title">Notes</summary><ul id="oi-notes"></ul></details>
+          <div class="oi-files-head"><strong>Download</strong><button type="button" class="btn btn-primary btn-sm" id="oi-zip">Download all (.zip)</button></div>
+          <ul class="oi-files" id="oi-files"></ul>
+          <details class="oi-preview"><summary>Preview the complete script</summary><pre class="oi-script" id="oi-script" tabindex="0" aria-label="Oracle script"></pre></details>
+          <div class="oi-actions"><button type="button" class="btn btn-outline-secondary" data-back="2">Back</button>
+                        <button type="button" class="btn btn-primary" id="oi-install">Install on Oracle</button><span class="cc-msg" id="oi-install-msg" role="status"></span></div>
+        </section>
+
+        <section class="oi-pane" data-pane="4" hidden>
+          <div class="oi-counts" id="oi-result-counts"></div>
+          <h3 class="cc-sub">Objects</h3>
+          <div class="table-responsive"><table class="table table-sm mb-0 cc-gw-table"><thead><tr><th>Object</th><th>Type</th><th>Status</th><th>Message</th></tr></thead><tbody id="oi-results"></tbody></table></div>
+          <h3 class="cc-sub mt-3">Verification</h3>
+          <div class="table-responsive"><table class="table table-sm mb-0 cc-gw-table"><thead><tr><th>Table</th><th>Oracle table</th><th>Columns</th><th>On Oracle</th><th>Check</th></tr></thead><tbody id="oi-verify"></tbody></table></div>
+          <div class="oi-actions"><button type="button" class="btn btn-outline-secondary" data-back="3">Back to the script</button></div>
+        </section>
+      </section>
+
       <section id="panel-oracle" class="cc-panel ox-shell" role="tabpanel" aria-labelledby="tab-oracle" tabindex="-1" hidden>
         <div class="ox-panel-head">
           <h2 class="h5 mb-0">Oracle export</h2>
@@ -849,9 +918,10 @@
   </div>
 </main>
 <script src="/static/js/cc-core.js?v=11"></script>
-<script src="/static/js/system-config.js?v=6"></script>
+<script src="/static/js/system-config.js?v=7"></script>
 <script src="/static/js/gateway-ops.js?v=nohist"></script>
 <script src="/static/js/auth-api.js?v=9"></script>
-<script src="/static/js/workspace.js?v=24"></script>
+<script src="/static/js/oracle-install.js?v=2"></script>
+<script src="/static/js/workspace.js?v=25"></script>
 </body>
 </html>

@@ -317,3 +317,16 @@ html.tech-view [data-nontech] { display: none !important; }
 .um-summary ul { margin: 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.6; color: var(--ds-text); }
 .um-summary-format { color: var(--ds-text-secondary); }
 .um-perm-count.um-profile { font-weight: 600; color: var(--ds-text); }
+
+/* ── Session security card ── */
+.um-security-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.um-security-note { font-size: 12.5px; color: var(--ds-text-muted); }
+.um-security-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; }
+.um-security-field { display: grid; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; color: var(--ds-text); }
+.um-security-input { display: inline-flex; align-items: center; gap: 8px; }
+.um-security-input .form-control { inline-size: 96px; text-align: end; font-variant-numeric: tabular-nums; }
+.um-security-input em { font-style: normal; font-weight: 500; color: var(--ds-text-secondary); }
+.um-security-actions { display: flex; align-items: center; gap: 12px; }
+.um-online { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 8px; font-size: 11.5px; font-weight: 600; color: var(--ds-success, #15803d); }
+.um-online::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.um-signout { padding: 0 0 0 8px; font-size: 12px; vertical-align: baseline; }

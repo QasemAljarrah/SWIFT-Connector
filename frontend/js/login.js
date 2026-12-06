@@ -70,6 +70,8 @@
     if (params.get('reason') === 'expired') show('login-error', 'Your session has expired. Please sign in again.');
     if (params.get('reason') === 'idle') show('login-info', 'You were signed out because there was no activity for a while. Please sign in again.');
     if (params.get('reason') === 'password') show('login-info', 'Password changed. Sign in with your new password.');
+    if (params.get('reason') === 'replaced') show('login-error', 'You were signed out because your account signed in on another computer. If that was not you, sign in and change your password.');
+    if (params.get('reason') === 'admin') show('login-info', 'An administrator signed you out. Please sign in again.');
 
     try {
       const status = await (await fetch('/api/auth/status', { credentials: 'same-origin', cache: 'no-store' })).json();

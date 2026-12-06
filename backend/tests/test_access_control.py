@@ -155,7 +155,9 @@ def test_change_own_password_signs_out():
 def test_every_route_has_an_explicit_access_rule():
     app, _ = make_client()
     admin_only_by_design = {"/users", "/api/permissions", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc",
-                            "/api/auth-api", "/api/auth-api/test", "/api/auth-api/preview"}
+                            "/api/auth-api", "/api/auth-api/test", "/api/auth-api/preview", "/api/security-settings",
+                            "/api/oracle-install/structure", "/api/oracle-install/check", "/api/oracle-install/script",
+                            "/api/oracle-install/install", "/api/oracle-install/download"}
     for route in app.routes:
         path = getattr(route, "path", "")
         if path == "/static" or path in admin_only_by_design or path.startswith("/api/users"):
@@ -238,10 +240,10 @@ def test_idle_timeout_config_parsing(tmp_path):
         return Settings.from_env(path)
     s = load({"idle_timeout_minutes": 10, "idle_warning_seconds": 90})
     assert (s.session_idle_timeout_seconds, s.session_idle_warning_seconds) == (600, 90)
-    assert load({}).session_idle_timeout_seconds == 900              # default 15 minutes
+    assert load({}).session_idle_timeout_seconds == 1800             # default 30 minutes
     assert load({"idle_timeout_minutes": 0}).session_idle_timeout_seconds == 0   # disabled
     assert load({"idle_timeout_minutes": 0.5}).session_idle_timeout_seconds == 120  # minimum 2 minutes
-    assert load({"idle_timeout_minutes": "bad"}).session_idle_timeout_seconds == 900
+    assert load({"idle_timeout_minutes": "bad"}).session_idle_timeout_seconds == 1800
     assert load({"idle_timeout_minutes": 3, "idle_warning_seconds": 600}).session_idle_warning_seconds == 90
 
 

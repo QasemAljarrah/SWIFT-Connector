@@ -162,7 +162,7 @@ def clean_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
         "detect_bic_country": bool(raw.get("detect_bic_country", True)),
         "detect_message_countries": bool(raw.get("detect_message_countries", True)),
         "sources": sources,
-        "min_confidence": max(40, min(100, threshold)),
+        "min_confidence": max(40, min(95, threshold)),
         "actions": actions,
         "ignore_countries": ignore,
     }
@@ -354,15 +354,15 @@ def mt_segments(raw: str) -> tuple[list[Segment], list[tuple[str, str]], list[tu
     currencies: list[tuple[str, str]] = []
 
     # Header addresses: block 1 (own LT), block 2 (receiver for input, sender for output).
-    block1 = re.search(r"\{1:F\d{2}([A-Z0-9]{8})[A-Z0-9]([A-Z0-9]{3})", raw)
+    block1 = re.search(r"\{1:F\d{2}([A-Z0-9]{8})[A-Z0-9]([A-Z0-9]{3})", raw, re.IGNORECASE)
     if block1:
-        bics.append(("Block 1", block1.group(1) + block1.group(2)))
-    block2_in = re.search(r"\{2:I\d{3}([A-Z0-9]{8}(?:[A-Z0-9]{3}|[A-Z0-9]{4})?)(?=[SUN]|\})", raw)
-    block2_out = re.search(r"\{2:O\d{3}\d{4}\d{6}([A-Z0-9]{8})[A-Z0-9]([A-Z0-9]{3})", raw)
+        bics.append(("Block 1", (block1.group(1) + block1.group(2)).upper()))
+    block2_in = re.search(r"\{2:I\d{3}([A-Z0-9]{8}(?:[A-Z0-9]{3}|[A-Z0-9]{4})?)(?=[SUN]|\})", raw, re.IGNORECASE)
+    block2_out = re.search(r"\{2:O\d{3}\d{4}\d{6}([A-Z0-9]{8})[A-Z0-9]([A-Z0-9]{3})", raw, re.IGNORECASE)
     if block2_in:
-        bics.append(("Block 2 receiver", block2_in.group(1)))
+        bics.append(("Block 2 receiver", block2_in.group(1).upper()))
     elif block2_out:
-        bics.append(("Block 2 sender", block2_out.group(1) + block2_out.group(2)))
+        bics.append(("Block 2 sender", (block2_out.group(1) + block2_out.group(2)).upper()))
 
     body = raw
     start = raw.find("{4:")
@@ -385,12 +385,22 @@ def mt_segments(raw: str) -> tuple[list[Segment], list[tuple[str, str]], list[tu
             for line in lines:
                 for code in REG_REPORT_RE.findall(line):
                     codes.append((":77B:", code))
+        if tag == "95P":                   # MT5xx party: ":95P::DEAG//BANKDEFFXXX"
+            for found in re.findall(r"//([A-Za-z0-9]{8,11})\b", value):
+                bics.append((f":{tag}:", found.upper()))
+            continue
+        if tag == "72":                    # /INS/ codeword with a BIC: "/INS/BANKDEFF"
+            for found in re.findall(r"/INS/([A-Za-z0-9]{8,11})\b", value):
+                if BIC_RE.match(found.upper()):
+                    bics.append((f":{tag}:", found.upper()))
         named = False
         for n, line in enumerate(lines):
             where = f":{tag}:"
-            if base in PARTY_TAGS and tag.endswith("A"):
-                candidate = re.sub(r"\s", "", line)
-                if not candidate.startswith("/") and BIC_RE.match(candidate):
+            if base in PARTY_TAGS and tag[-1:] in ("A", "G"):
+                # Option A / G: an optional "/account" line, then the BIC. Any other line here is a
+                # malformed BIC and is kept, so it is reported as UNRESOLVED instead of being skipped.
+                candidate = re.sub(r"\s", "", line).upper()
+                if not candidate.startswith("/"):
                     bics.append((where, candidate))
                     continue
             if tag in ("50F", "59F"):
@@ -421,34 +431,118 @@ def mt_segments(raw: str) -> tuple[list[Segment], list[tuple[str, str]], list[tu
 
 # ── Detection ────────────────────────────────────────────────────────────────
 
+class CountryCheckError(RuntimeError):
+    """The country of a BIC could not be checked (e.g. the BIC directory could not be read).
+    The pipeline treats this as 'country check could not run' and holds the message."""
+
+
+def normalize_bic(value: Any, header_address: bool = False) -> str | None:
+    """Canonical BIC: upper case, no spaces, 8 or 11 characters; None when it is not a valid BIC.
+    A 12-character header address (BIC8 + terminal + branch) becomes the 11-character BIC."""
+    cleaned = re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+    if header_address and len(cleaned) == 12:
+        cleaned = cleaned[:8] + cleaned[-3:]
+    return cleaned if len(cleaned) in (8, 11) and BIC_RE.match(cleaned) else None
+
+
+def _valid_country(code: str | None, index: CountryIndex) -> bool:
+    if not code or not re.fullmatch(r"[A-Z]{2}", code):
+        return False
+    from .iso_countries import lookup_code
+    return index.known(code) or lookup_code(code) == code
+
+
+def resolve_bic(where: str, value: Any, index: CountryIndex, lookup: Callable[[str], dict | None] | None,
+                header_address: bool = False) -> dict[str, Any]:
+    """Country of one BIC, in this order:
+
+    1. the bank file loaded in the database (the institution's country, as a code);
+    2. when the BIC is not in the bank file: the country code in the BIC itself (characters 5-6);
+    3. otherwise UNRESOLVED (never treated as 'not high risk').
+
+    The record says which source was used and whether the bank file and the BIC code disagree.
+    A failing lookup raises CountryCheckError, so the message is held rather than passed."""
+    bic = normalize_bic(value, header_address)
+    record: dict[str, Any] = {"field": where, "bic": bic or str(value or "").strip()[:20], "status": "", "country": None,
+                              "source": None, "bic_country": None, "file_country": None, "conflict": False,
+                              "institution_name": "", "city": "", "in_directory": False}
+    if not bic:
+        record["status"] = "INVALID"
+        return record
+    record["bic_country"] = bic[4:6]
+    detail = None
+    if lookup is not None:
+        try:
+            detail = lookup(bic)
+        except Exception as exc:
+            raise CountryCheckError(f"BIC directory lookup failed for {bic} ({type(exc).__name__})") from exc
+    if detail:
+        directory_bic = normalize_bic(detail.get("full_bic")) or bic
+        file_country = str(detail.get("file_country") or "").upper() or code_for_name(detail.get("country_name")) \
+            or str(detail.get("iso_country") or "").upper() or None
+        record.update(status="FOUND" if directory_bic == bic else "FOUND_BY_BIC8", in_directory=True,
+                      institution_name=detail.get("institution_name") or "", city=detail.get("city") or "",
+                      file_country=file_country)
+        if _valid_country(file_country, index):
+            record.update(country=file_country, source="BIC_FILE",
+                          conflict=bool(record["bic_country"] and file_country != record["bic_country"]))
+            return record
+    else:
+        record["status"] = "NOT_IN_DIRECTORY"
+    if _valid_country(record["bic_country"], index):
+        record.update(country=record["bic_country"], source="BIC_CODE")
+    return record
+
+
+# Country names in the bank file that the ISO table does not know (data, not code): config/country_name_aliases.json
+_NAME_ALIASES: dict[str, str] | None = None
+
+
+def name_aliases() -> dict[str, str]:
+    global _NAME_ALIASES
+    if _NAME_ALIASES is None:
+        import json
+        from .config import CONFIG_DIR
+        try:
+            raw = json.loads((CONFIG_DIR / "country_name_aliases.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raw = {}
+        _NAME_ALIASES = {normalize(name): str(code).upper() for name, code in (raw.get("names") or {}).items()
+                         if re.fullmatch(r"[A-Za-z]{2}", str(code))}
+    return _NAME_ALIASES
+
+
+def code_for_name(name: Any) -> str | None:
+    """ISO alpha-2 for a country name (ISO table, then config aliases); None when unknown."""
+    if not name:
+        return None
+    from .iso_countries import lookup_code
+    return lookup_code(str(name)) or name_aliases().get(normalize(str(name)))
+
+
 def _bic_signals(bics: list[tuple[str, str]], index: CountryIndex, lookup: Callable[[str], dict | None] | None) -> tuple[list[Signal], list[dict[str, Any]]]:
     signals: list[Signal] = []
     resolved: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for where, bic in bics:
-        bic = re.sub(r"[^A-Z0-9]", "", bic.upper())
-        if len(bic) == 12:
-            bic = bic[:8] + bic[-3:]
-        match = BIC_RE.match(bic)
-        if not match or bic in seen:
+    seen: dict[str, dict[str, Any]] = {}
+    for where, value in bics:
+        record = resolve_bic(where, value, index, lookup, header_address=where.startswith("Block"))
+        key = record["bic"] if record["status"] != "INVALID" else f"{where}|{record['bic']}"
+        if key in seen:                       # the same BIC in several fields: one decision, all fields listed
+            seen[key]["fields"].append(where)
             continue
-        seen.add(bic)
-        detail = None
-        if lookup:
-            try:
-                detail = lookup(bic)
-            except Exception:  # the directory is optional for the code-based signal
-                detail = None
-        iso2 = str((detail or {}).get("iso_country") or match.group(1)).upper()
-        if not index.known(iso2) and not detail:
-            continue
-        bank = (detail or {}).get("institution_name") or ""
-        city = (detail or {}).get("city") or ""
-        resolved.append({"bic": bic, "field": where, "iso2": iso2, "country": index.name(iso2),
-                         "institution_name": bank, "city": city, "in_directory": bool(detail)})
-        text = f"{bic}" + (f" · {bank}" if bank else "")
-        signals.append(Signal(iso2, "BIC", 100 if detail else 95, where, text,
-                              f"BIC country {iso2}" + (f", {city}" if city else "") + ("" if detail else " (not in the local BIC directory)")))
+        record["fields"] = [where]
+        seen[key] = record
+        resolved.append(record)
+        bic, bank, city = record["bic"], record["institution_name"], record["city"]
+        text = bic + (f" · {bank}" if bank else "")
+        if record["country"]:
+            how = "BIC file" if record["source"] == "BIC_FILE" else "BIC code (not in the BIC file)"
+            signals.append(Signal(record["country"], "BIC", 100 if record["source"] == "BIC_FILE" else 95, where, text,
+                                  f"BIC country {record['country']} from the {how}" + (f", {city}" if city else "")))
+        if record["conflict"] and _valid_country(record["bic_country"], index):
+            # The bank file and the BIC code disagree: check both countries (a miss is worse than a false alert).
+            signals.append(Signal(record["bic_country"], "BIC", 95, where, text,
+                                  f"BIC code says {record['bic_country']}, the BIC file says {record['file_country']}"))
     return signals, resolved
 
 
@@ -637,6 +731,28 @@ def detect_countries(raw_message: str, index: CountryIndex, settings: dict[str, 
     countries.sort(key=lambda c: (-int(c["is_hit"]), -ACTION_RANK[c["action"]], -c["confidence"], c["country"]))
     hits = [c for c in countries if c["is_hit"]]
     action = max((c["action"] for c in hits), key=lambda a: ACTION_RANK[a], default=None)
+
+    # One decision per BIC (audit trail): HIT, EXCLUDED, CLEAR or UNRESOLVED.
+    by_iso = {c["iso2"]: c for c in countries}
+    for record in resolved:
+        checked = [code for code in (record["country"], record["bic_country"] if record["conflict"] else None) if code]
+        entries = [by_iso[code] for code in checked if code in by_iso]
+        listed = [entry for entry in entries if entry["on_list"]]
+        record["on_list"] = bool(listed)
+        record["risk_category"] = listed[0]["risk_category"] if listed else None
+        record["risk_level"] = listed[0]["risk_level"] if listed else None
+        if not record["country"]:
+            record["decision"] = "UNRESOLVED"
+        elif any(entry["is_hit"] for entry in listed):
+            record["decision"] = "HIT"
+        elif listed and all(entry["ignored"] for entry in listed):
+            record["decision"] = "EXCLUDED"
+        else:
+            record["decision"] = "CLEAR"
+    unresolved = [record for record in resolved if record["decision"] == "UNRESOLVED"]
+    if unresolved and ACTION_RANK[action] < ACTION_RANK["FLAG"]:
+        action = "FLAG"                          # an unknown country is never treated as 'not high risk'
+
     headline = ""
     if hits:
         top = hits[0]
@@ -644,7 +760,11 @@ def detect_countries(raw_message: str, index: CountryIndex, settings: dict[str, 
                "NAME": "country name", "CITY": "city", "FUZZY": "disguised name"}
         headline = (f"{top['country']} ({top['risk_category']}) via {how.get(top['signals'][0]['source'], 'text')}"
                     + (f" and {len(hits) - 1} more" if len(hits) > 1 else ""))
+    if unresolved:
+        note = "BIC country unresolved: " + ", ".join(dict.fromkeys(record["bic"] or "?" for record in unresolved))
+        headline = f"{headline}; {note}" if headline else note
     return {**base, "hits": hits, "countries": countries, "bics": resolved, "action": action,
+            "unresolved_bics": list(dict.fromkeys(record["bic"] for record in unresolved)),
             "headline": headline, "signal_count": len(signals), "message_family": "MX" if is_mx else "MT",
             "elapsed_ms": round((time.perf_counter() - started) * 1000, 1)}
 
@@ -655,4 +775,8 @@ def brief(report: dict[str, Any] | None) -> dict[str, Any] | None:
         return None
     return {"action": report.get("action"), "headline": report.get("headline"),
             "hits": [{key: hit[key] for key in ("iso2", "country", "risk_category", "confidence", "action", "sources")}
-                     for hit in report.get("hits", [])]}
+                     for hit in report.get("hits", [])],
+            "bics": [{key: record.get(key) for key in ("bic", "fields", "status", "country", "source", "bic_country",
+                                                       "file_country", "conflict", "decision", "risk_category")}
+                     for record in report.get("bics", [])],
+            "unresolved_bics": report.get("unresolved_bics", [])}

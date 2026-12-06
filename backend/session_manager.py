@@ -21,6 +21,8 @@ class UserSession:
     display_name: str = ""
     # Time of the user's last request or activity ping (epoch seconds).
     last_activity: float = 0.0
+    created_at: float = 0.0
+    ip_address: str | None = None
 
 
 class SessionStore(Protocol):
@@ -52,8 +54,28 @@ class InMemorySessionStore:
             self._sessions[self._key(session_id)] = UserSession(username, access_token, expires_at, auth_url,
                                                                 user_id=user_id, role=role,
                                                                 display_name=display_name,
-                                                                last_activity=time.time())
+                                                                last_activity=time.time(), created_at=time.time(),
+                                                                ip_address=(ip_address or "")[:64] or None)
         return session_id
+
+    def key_for(self, session_id: str) -> str:
+        return self._key(session_id)
+
+    def end_other_sessions(self, user_id: int, keep_session_id: str | None = None) -> list[str]:
+        """Sign a user out of every other session; returns the keys of the sessions ended."""
+        keep = self._key(keep_session_id) if keep_session_id else None
+        with self._lock:
+            ended = [key for key, session in self._sessions.items() if session.user_id == user_id and key != keep]
+            for key in ended:
+                self._sessions.pop(key, None)
+        return ended
+
+    def active_sessions(self) -> list[dict]:
+        now = time.time()
+        with self._lock:
+            return [{"user_id": s.user_id, "ip_address": s.ip_address, "created_at": s.created_at,
+                     "last_activity": s.last_activity} for s in self._sessions.values()
+                    if s.user_id is not None and s.expires_at > now]
 
     def touch(self, session_id: str) -> None:
         with self._lock:

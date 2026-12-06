@@ -17,5 +17,7 @@
     "Comprehensive Sanctions": "HOLD",
     "High Risk Jurisdiction": "FLAG"
   },
-  "ignore_countries": []
+  "ignore_countries": [
+    "JO"
+  ]
 }

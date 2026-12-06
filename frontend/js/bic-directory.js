@@ -143,13 +143,17 @@ async function loadBicDirectory(resetPage = false) {
       document.getElementById('kpi-branches').textContent = fmt(data.kpis.branches);
     }
 
-    // Populate country dropdown once
-    if (!topCountriesLoaded && data.top_countries && data.top_countries.length) {
+    // Country filter: every country in the BIC file, by name, filtered by its exact code.
+    if (!topCountriesLoaded && ((data.countries && data.countries.length) || (data.top_countries && data.top_countries.length))) {
       const select = document.getElementById('bic-country-select');
-      select.replaceChildren(new Option('All Countries', ''));
-      data.top_countries.forEach(c => {
-        select.add(new Option(c, c));
-      });
+      const chosen = select.value;
+      select.replaceChildren(new Option(`All countries (${fmt((data.countries || data.top_countries).length)})`, ''));
+      if (data.countries && data.countries.length) {
+        data.countries.forEach(c => select.add(new Option(`${niceCountry(c.name || c.iso)} (${c.iso}) · ${fmt(c.count)}`, c.iso)));
+      } else {
+        data.top_countries.forEach(c => select.add(new Option(c, c)));
+      }
+      select.value = chosen;
       topCountriesLoaded = true;
     }
 
@@ -260,16 +264,42 @@ function closeBicModal() {
   document.body.style.overflow = '';
 }
 
-window.copyText = function(text, btn) {
-  navigator.clipboard.writeText(text).then(() => {
-    const prev = btn.textContent;
-    btn.textContent = 'Copied!';
-    btn.classList.add('btn-success');
-    setTimeout(() => {
-      btn.textContent = prev;
-      btn.classList.remove('btn-success');
-    }, 2000);
-  });
+// "IRAN, ISLAMIC REPUBLIC OF" -> "Iran, Islamic Republic Of" for the country list.
+function niceCountry(name) {
+  return String(name || '').toLowerCase().replace(/(^|[\s(,'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+}
+
+// Copy: the Clipboard API works only on https / localhost; over plain http use a hidden text box.
+function copyFallback(text) {
+  const box = document.createElement('textarea');
+  box.value = text;
+  box.setAttribute('readonly', '');
+  box.style.position = 'fixed';
+  box.style.opacity = '0';
+  document.body.appendChild(box);
+  box.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+  box.remove();
+  return ok;
+}
+
+window.copyText = async function(text, btn) {
+  let ok = false;
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) { ok = false; }
+  }
+  if (!ok) ok = copyFallback(text);
+  const prev = btn.dataset.label || btn.textContent;
+  btn.dataset.label = prev;
+  btn.textContent = ok ? 'Copied!' : 'Copy failed';
+  btn.classList.toggle('btn-success', ok);
+  btn.classList.toggle('btn-outline-danger', !ok);
+  btn.setAttribute('aria-live', 'polite');
+  setTimeout(() => {
+    btn.textContent = prev;
+    btn.classList.remove('btn-success', 'btn-outline-danger');
+  }, 2000);
 };
 
 // ── DOM Initialization ────────────────────────────────────────────────────────

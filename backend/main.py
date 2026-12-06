@@ -1,15 +1,17 @@
 import asyncio
+import io
 import os
 import tempfile
 import re
 from copy import deepcopy
-from datetime import date
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import secrets
 import time
 from typing import Any
 import uuid
+import zipfile
 from dataclasses import dataclass, field
 from urllib.parse import quote, urljoin
 
@@ -29,6 +31,7 @@ from .country_service import CountryDetectionService
 from .user_preferences import UserPreferences
 from . import case_filters
 from . import oracle_export
+from . import oracle_schema
 from .bankbi_decisions import BankBIDecisions
 from . import risk_country_sync
 from . import activity as activity_periods
@@ -65,6 +68,7 @@ from .auth_api import (DEFAULT_AUTH_API, DYNAMIC_TAGS, AuthAPIError, AuthAPIGate
                        MissingServerAddress, base_context, build_call, field_context, join_url, matcher_url,
                        merge_auth_api, public_auth_api,
                        redact_call, screen_one_value, screening_mode, unknown_tags)
+from .security_settings import SecuritySettings, SecuritySettingsError
 from .user_store import (AccountLocked, InvalidCredentials, MemoryUserStore, PostgresSessionStore, ROLE_ADMIN,
                         ROLE_ANALYST, ROLE_VIEWER, UserStore, UserStoreError, UserStoreUnavailable)
 
@@ -111,6 +115,21 @@ diagnostics_logger, diagnostics_path = configure_diagnostics(ROOT / "logs")
 
 NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate"}
 USER_CACHE_SECONDS = 10.0
+# Sign-in throttle per network address (on top of the 5-attempt lockout per account).
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_MAX_FAILURES_PER_ADDRESS = 20
+GENERIC_LOGIN_ERROR = ("The username or password is incorrect, or the account is locked or deactivated. "
+                       "After 5 wrong attempts an account is locked for 5 minutes.")
+# Browser protections sent with every response (the pages use small inline scripts and styles).
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                                "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; "
+                                "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"),
+}
 
 
 @dataclass
@@ -135,9 +154,9 @@ class Identity:
                 "landing_page": landing_page(self.role, self.permissions),
                 "expires_at": self.expires_at}
 
-    def with_timeouts(self, settings: Settings) -> dict[str, Any]:
-        return {**self.public(), "idle_timeout_seconds": settings.session_idle_timeout_seconds,
-                "idle_warning_seconds": settings.session_idle_warning_seconds}
+    def with_timeouts(self, security: Any) -> dict[str, Any]:
+        return {**self.public(), "idle_timeout_seconds": security.idle_seconds,
+                "idle_warning_seconds": security.warning_seconds}
 
 
 def create_app(settings: Settings | None = None, aml_client: AMLClient | None = None, sessions: SessionStore | None = None, database: DatabaseStore | None = None, users: UserStore | None = None) -> FastAPI:
@@ -147,6 +166,10 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     app.state.aml = aml_client or AMLClient(settings)
     app.state.auth_gateway = AuthAPIGateway(app.state.aml)
     app.state.database = database or DatabaseStore(settings)
+    app.state.security = SecuritySettings(settings.security_settings_path, settings.session_idle_timeout_seconds,
+                                          settings.session_idle_warning_seconds, settings.session_ttl_seconds)
+    app.state.login_failures = {}           # peer address -> [failure times] (sign-in throttle)
+    app.state.ended_sessions = {}           # session key -> (reason, forget after): why a browser was signed out
     app.state.users = users or (MemoryUserStore(settings) if settings.app_users_in_memory
                                 else UserStore(settings))
     # Sessions live in PostgreSQL so sign-ins survive a restart. When the
@@ -213,7 +236,11 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         identity = None
         sid = request.cookies.get(settings.session_cookie_name)
         session = app.state.sessions.get(sid) if sid else None
-        idle_limit = settings.session_idle_timeout_seconds
+        if sid and session is None:
+            ended = ended_reason(sid)
+            if ended:
+                request.state.session_end_reason = ended
+        idle_limit = app.state.security.idle_seconds
         if session and idle_limit and session.last_activity and time.time() - session.last_activity > idle_limit:
             # Signed out for inactivity.
             app.state.sessions.delete(sid)
@@ -222,8 +249,12 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                                     int(time.time() - session.last_activity))
             session = None
         if session:
+            # Only real use resets the inactivity timer: opening a page, a change (POST, PUT...), or the
+            # browser's activity ping. Automatic refreshes (e.g. the System monitor) do not keep a session alive.
+            path = request.url.path
+            active = request.method != "GET" or path == "/api/auth/ping" or not path.startswith("/api/")
             touch = getattr(app.state.sessions, "touch", None)
-            if touch:
+            if touch and active:
                 touch(sid)
             if session.user_id is not None:
                 user = load_user(session.user_id)
@@ -252,11 +283,14 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         identity = resolve_identity(request)
         if identity is None:
             idle = getattr(request.state, "session_idle_expired", False)
+            why = "idle" if idle else getattr(request.state, "session_end_reason", None) or "signed_out"
             if is_api:
-                detail = "Your session ended because of inactivity. Please sign in again." if idle else "Sign in required."
-                return JSONResponse({"detail": detail, "reason": "idle" if idle else "signed_out"}, status_code=401)
+                detail = {"idle": "Your session ended because of inactivity. Please sign in again.",
+                          "replaced": "You were signed out because your account signed in on another computer.",
+                          "admin": "An administrator signed you out. Please sign in again."}.get(why, "Sign in required.")
+                return JSONResponse({"detail": detail, "reason": why}, status_code=401)
             target = path + (f"?{request.url.query}" if request.url.query else "")
-            reason = "&reason=idle" if idle else ""
+            reason = f"&reason={why}" if why != "signed_out" else ""
             return RedirectResponse(f"/login?next={quote(target, safe='')}{reason}", status_code=303)
         if not is_allowed(requirement, identity.role, identity.permissions):
             if is_api:
@@ -264,6 +298,17 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                                     status_code=403)
             return RedirectResponse(f"/?denied={quote(path, safe='')}", status_code=303)
         return await call_next(request)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if not request.url.path.startswith("/static/"):
+            response.headers.setdefault("Cache-Control", "no-store")     # no signed-in data in shared caches
+        if settings.session_cookie_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return response
 
     @app.middleware("http")
     async def request_diagnostics(request: Request, call_next):
@@ -354,6 +399,30 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         if forwarded:
             return forwarded.split(",")[0].strip()[:64]
         return (request.client.host if request.client else "")[:64]
+
+    def end_sessions(user_id: int, reason: str, keep: str | None = None) -> int:
+        """End a user's sessions (except ``keep``) and remember why, so the other browser can be told."""
+        ender = getattr(app.state.sessions, "end_other_sessions", None)
+        if ender is None:
+            app.state.sessions.delete_for_user(user_id)
+            return 0
+        keys = ender(user_id, keep)
+        forget_after = time.time() + 24 * 3600
+        ended = app.state.ended_sessions
+        for key in keys:
+            ended[key] = (reason, forget_after)
+        if len(ended) > 5000:                     # keep the memory small: drop notices older than a day
+            now = time.time()
+            for key in [k for k, (_, until) in ended.items() if until < now]:
+                ended.pop(key, None)
+        return len(keys)
+
+    def ended_reason(session_id: str) -> str | None:
+        key_for = getattr(app.state.sessions, "key_for", None)
+        if key_for is None:
+            return None
+        entry = app.state.ended_sessions.get(key_for(session_id))
+        return entry[0] if entry and entry[1] > time.time() else None
 
     def set_session_cookie(response: Response, session_id: str, expires_at: float) -> None:
         response.set_cookie(settings.session_cookie_name, session_id, httponly=True,
@@ -514,21 +583,45 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     async def login(payload: LoginRequest, request: Request, response: Response):
         """Sign in with an application user stored in PostgreSQL."""
         check_csrf(request)
+        # Throttle by network address: many failed sign-ins from one place (password guessing across
+        # accounts) are refused for a while, on top of the per-account lockout.
+        peer = (request.client.host if request.client else "") or "unknown"
+        now = time.time()
+        recent = [moment for moment in app.state.login_failures.get(peer, []) if now - moment < LOGIN_WINDOW_SECONDS]
+        app.state.login_failures[peer] = recent
+        if len(recent) >= LOGIN_MAX_FAILURES_PER_ADDRESS:
+            wait = int(LOGIN_WINDOW_SECONDS - (now - recent[0])) // 60 + 1
+            diagnostics_logger.warning("login_throttled address=%s failures=%d", peer, len(recent))
+            raise HTTPException(429, f"Too many failed sign-ins from this computer. Try again in {wait} minute(s).")
         try:
             user = app.state.users.authenticate(payload.username, payload.password,
                                                 ip_address=client_ip(request))
-        except InvalidCredentials as exc:
-            raise HTTPException(401, str(exc)) from exc
-        except AccountLocked as exc:
-            raise HTTPException(423, str(exc)) from exc
+        except (InvalidCredentials, AccountLocked) as exc:
+            # One message for a wrong name or password, a locked or a deactivated account, so the
+            # answer never tells an attacker which accounts exist. The reason is in the audit log.
+            app.state.login_failures.setdefault(peer, []).append(now)
+            raise HTTPException(401, GENERIC_LOGIN_ERROR) from exc
         except UserStoreUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
+        app.state.login_failures.pop(peer, None)
 
-        expires_at = time.time() + settings.session_ttl_seconds
+        # A new session every time (never reuse one from before the sign-in).
+        old = request.cookies.get(settings.session_cookie_name)
+        if old:
+            app.state.sessions.delete(old)
+        expires_at = time.time() + app.state.security.session_seconds
         session_id = app.state.sessions.create(
             user["username"], "", expires_at, None,
             user_id=user["user_id"], role=user["role"], display_name=user["display_name"],
             ip_address=client_ip(request), user_agent=request.headers.get("user-agent"))
+        # One session per user: signing in ends the user's other sessions (newest wins).
+        ended = end_sessions(user["user_id"], "replaced", keep=session_id)
+        if ended:
+            diagnostics_logger.info("session_replaced user=%s ended=%d address=%s", user["username"], ended, client_ip(request))
+            record = getattr(app.state.users, "_record_event", None)
+            if record:
+                record(user["username"], user["user_id"], "SESSION_REPLACED", True,
+                       f"Signed in again; {ended} other session(s) ended.", client_ip(request))
         set_session_cookie(response, session_id, expires_at)
         forget_user(user["user_id"])
         return {"authenticated": True, "user": user, "expires_at": expires_at,
@@ -1497,6 +1590,7 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
                 diagnostics_logger.warning("bic_directory_import_failed file=%s error=%s", filename, type(exc).__name__)
                 raise HTTPException(503, "The BIC directory could not be loaded into the database. "
                                          "The previous directory is unchanged.") from exc
+            app.state.country_detection.invalidate()     # country checks use the new file straight away
             diagnostics_logger.info("bic_directory_import user=%s file=%s bytes=%d records=%d skipped=%d",
                                     identity.username if identity else "-", filename, size,
                                     stats["total_records"], stats["skipped_lines"])
@@ -1955,9 +2049,152 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
         except UserStoreError as exc:
             raise HTTPException(400, str(exc)) from exc
         forget_user(user_id)
-        if payload.is_active is False:
-            app.state.sessions.delete_for_user(user_id)
+        if payload.is_active is False or payload.password:
+            end_sessions(user_id, "admin")                    # deactivated or new password: sign out everywhere
         return {"user": user, "updated": True}
+
+    @app.get("/api/users/sessions")
+    async def list_active_sessions():
+        """Who is signed in now (one session per user)."""
+        reader = getattr(app.state.sessions, "active_sessions", None)
+        return {"sessions": reader() if reader else []}
+
+    @app.post("/api/users/{user_id}/sign-out")
+    async def sign_user_out(user_id: int, request: Request, identity: Identity = Depends(current_identity)):
+        check_csrf(request)
+        if user_id == identity.user_id:
+            raise HTTPException(400, "Use Log Out to end your own session.")
+        ended = end_sessions(user_id, "admin")
+        diagnostics_logger.info("session_ended_by_admin user_id=%s by=%s ended=%d", user_id, identity.username, ended)
+        return {"ended": ended}
+
+    # ── Install the connector's tables on Oracle (wizard, administrators only) ─────
+    def oracle_target(payload: dict[str, Any]) -> dict[str, str]:
+        """Connection for the wizard: typed in (never stored), or the saved Oracle Export connection."""
+        if payload.get("use_export_connection"):
+            saved = app.state.oracle_export.settings.load()
+            return {"dsn": saved.get("dsn") or "", "username": saved.get("username") or "", "password": saved.get("password") or ""}
+        return {"dsn": str(payload.get("dsn") or "").strip(), "username": str(payload.get("username") or "").strip(),
+                "password": str(payload.get("password") or "")}
+
+    def oracle_options(payload: dict[str, Any]) -> dict[str, Any]:
+        return {"selected": [str(name) for name in payload.get("tables") or []],
+                "prefix": str(payload.get("prefix") or ""), "tablespace": str(payload.get("tablespace") or "").strip(),
+                "max_name_length": 30 if int(payload.get("max_name_length") or 128) <= 30 else 128,
+                "include_indexes": bool(payload.get("include_indexes", True)),
+                "include_foreign_keys": bool(payload.get("include_foreign_keys", True))}
+
+    def oracle_structure() -> list[dict[str, Any]]:
+        try:
+            return oracle_schema.read_structure(app.state.database._ready(), app.state.database.schema)
+        except DatabaseUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    @app.get("/api/oracle-install/structure")
+    async def oracle_install_structure():
+        tables = await asyncio.to_thread(oracle_structure)
+        saved = app.state.oracle_export.settings.load()
+        return {"tables": oracle_schema.summary(tables), "source_schema": app.state.database.schema,
+                "export_connection": {"dsn": saved.get("dsn") or "", "username": saved.get("username") or "",
+                                      "has_password": bool(saved.get("password"))}}
+
+    @app.post("/api/oracle-install/check")
+    async def oracle_install_check(request: Request):
+        check_csrf(request)
+        target = oracle_target(await request.json())
+
+        def run() -> dict[str, Any]:
+            connection = oracle_export._connect(target)
+            with connection:
+                return oracle_schema.inspect_target(connection)
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(run), timeout=40)
+        except oracle_export.ExportError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(502, f"Could not connect to Oracle: {oracle_export._oracle_message(exc)}") from exc
+
+    @app.post("/api/oracle-install/script")
+    async def oracle_install_script(request: Request):
+        check_csrf(request)
+        options = oracle_options(await request.json())
+        tables = await asyncio.to_thread(oracle_structure)
+        try:
+            result = oracle_schema.generate(tables, **options)
+        except oracle_schema.OracleSchemaError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        source = f"PostgreSQL schema {app.state.database.schema}"
+        files = oracle_schema.script_files(result, source)
+        return {**result, "script": files[0]["content"], "files": files}
+
+    @app.post("/api/oracle-install/download")
+    async def oracle_install_download(request: Request):
+        """All the scripts in one .zip with a README; no Oracle connection needed."""
+        check_csrf(request)
+        options = oracle_options(await request.json())
+        tables = await asyncio.to_thread(oracle_structure)
+        try:
+            result = oracle_schema.generate(tables, **options)
+        except oracle_schema.OracleSchemaError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        source = f"PostgreSQL schema {app.state.database.schema}"
+        files = oracle_schema.script_files(result, source)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("README.txt", oracle_schema.readme_text(files, result["notes"], source))
+            for item in files:
+                archive.writestr(item["file"], item["content"])
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+        return Response(buffer.getvalue(), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="swift_connector_oracle_{stamp}.zip"'})
+
+    @app.post("/api/oracle-install/install")
+    async def oracle_install_run(request: Request, identity: Identity = Depends(current_identity)):
+        check_csrf(request)
+        payload = await request.json()
+        target, options = oracle_target(payload), oracle_options(payload)
+        tables = await asyncio.to_thread(oracle_structure)
+        try:
+            result = oracle_schema.generate(tables, **options)
+        except oracle_schema.OracleSchemaError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+        def run() -> dict[str, Any]:
+            connection = oracle_export._connect(target)
+            connection.call_timeout = 120_000
+            with connection:
+                results = oracle_schema.install(connection, result["statements"], bool(payload.get("skip_existing", True)))
+                checks = oracle_schema.verify(connection, tables, options["selected"], options["prefix"], options["max_name_length"])
+            return {"results": results, "verify": checks, "notes": result["notes"]}
+        try:
+            outcome = await asyncio.wait_for(asyncio.to_thread(run), timeout=600)
+        except oracle_export.ExportError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(502, f"Oracle installation stopped: {oracle_export._oracle_message(exc)}") from exc
+        counts = {status: sum(1 for item in outcome["results"] if item["status"] == status) for status in ("CREATED", "EXISTS", "FAILED")}
+        diagnostics_logger.info("oracle_install by=%s user=%s created=%d existing=%d failed=%d", identity.username,
+                                target["username"], counts["CREATED"], counts["EXISTS"], counts["FAILED"])
+        return {**outcome, "counts": counts}
+
+    @app.get("/api/security-settings")
+    async def get_security_settings():
+        return app.state.security.values()
+
+    @app.put("/api/security-settings")
+    async def save_security_settings(request: Request, identity: Identity = Depends(current_identity)):
+        check_csrf(request)
+        try:
+            saved = app.state.security.save(await request.json(), identity.username,
+                                            datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        except SecuritySettingsError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(500, "The settings could not be saved.") from exc
+        diagnostics_logger.info("security_settings_changed by=%s idle_minutes=%s warning_seconds=%s session_hours=%s",
+                                identity.username, saved["idle_timeout_minutes"], saved["idle_warning_seconds"],
+                                saved["session_max_hours"])
+        return saved
 
     @app.delete("/api/users/{user_id}")
     async def delete_user(user_id: int, request: Request, session: UserSession = Depends(current_admin)):
@@ -2026,7 +2263,7 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
 
     @app.get("/api/me")
     async def current_profile(identity: Identity = Depends(current_identity)):
-        return identity.with_timeouts(settings)
+        return identity.with_timeouts(app.state.security)
 
     @app.get("/api/me/preferences/{key}")
     async def get_my_preferences(key: str, identity: Identity = Depends(current_identity)):
@@ -2161,7 +2398,7 @@ def create_app(settings: Settings | None = None, aml_client: AMLClient | None = 
     @app.get("/api/auth/ping")
     async def activity_ping(identity: Identity = Depends(current_identity)):
         """Sent by the browser while the user is active; resets the inactivity timer."""
-        return {"active": True, "idle_timeout_seconds": settings.session_idle_timeout_seconds,
+        return {"active": True, "idle_timeout_seconds": app.state.security.idle_seconds,
                 "expires_at": identity.expires_at}
 
     @app.get("/api/permissions")

@@ -16,7 +16,8 @@
     role: 'user',
     permissions: new Set(),
     areas: [],
-    presets: []
+    presets: [],
+    sessions: []
   };
 
   const EVENT_LABELS = {
@@ -27,7 +28,8 @@
     USER_UPDATED: 'User updated',
     USER_DEACTIVATED: 'User deactivated',
     PASSWORD_CHANGED: 'Password changed',
-    ADMIN_SEEDED: 'Administrator created'
+    ADMIN_SEEDED: 'Administrator created',
+    SESSION_REPLACED: 'Signed in elsewhere'
   };
 
   // ── API ────────────────────────────────────────────────────────────────────
@@ -159,6 +161,27 @@
       if (!user.is_active) status.appendChild(el('span', 'status-badge inactive', 'Inactive'));
       else if (isLocked(user)) status.appendChild(el('span', 'status-badge locked', 'Locked'));
       else status.appendChild(el('span', 'status-badge active', 'Active'));
+      // Signed in now (one session per user): where from, and an administrator can end it.
+      const online = state.sessions.find((item) => item.user_id === user.user_id);
+      if (online) {
+        const badge = el('span', 'um-online', 'Signed in');
+        badge.title = (online.ip_address ? 'From ' + online.ip_address + '. ' : '') +
+          (online.last_activity ? 'Last active ' + relative(new Date(online.last_activity * 1000).toISOString()) : '');
+        status.appendChild(badge);
+        if (user.user_id !== state.currentUserId) {
+          const out = el('button', 'btn btn-link btn-sm um-signout', 'Sign out');
+          out.type = 'button';
+          out.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            if (!window.confirm('Sign ' + (user.display_name || user.username) + ' out now?')) return;
+            try {
+              await api('/api/users/' + user.user_id + '/sign-out', { method: 'POST' });
+              await loadUsers();
+            } catch (error) { window.alert(error.message); }
+          });
+          status.appendChild(out);
+        }
+      }
 
       const last = el('td', 'um-hide-sm text-muted', relative(user.last_login_at));
       if (user.last_login_at) last.title = formatDate(user.last_login_at);
@@ -402,7 +425,7 @@
     $('password-title').textContent = creating ? 'Password' : 'Reset password';
     $('password-label').textContent = creating ? 'Password' : 'New password';
     $('password-help').textContent = creating
-      ? 'At least 8 characters, including a letter and a number. Share it with the user securely.'
+      ? 'At least 8 characters, with upper- and lower-case letters and a number. Share it with the user securely.'
       : 'Leave blank to keep the current password. Resetting also unlocks a locked account.';
 
     $('status-section').classList.toggle('d-none', creating);
@@ -453,8 +476,8 @@
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return formError('Enter a valid email address or leave it blank.');
     if (password || confirm) {
-      if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-        return formError('The password must be at least 8 characters and contain a letter and a number.');
+      if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+        return formError('The password must be at least 8 characters with upper- and lower-case letters and a number.');
       }
       if (password !== confirm) return formError('The passwords do not match.');
     }
@@ -498,6 +521,7 @@
 
   // ── Load ───────────────────────────────────────────────────────────────────
   async function loadUsers() {
+    try { state.sessions = (await api('/api/users/sessions')).sessions || []; } catch (_) { state.sessions = []; }
     const data = await api('/api/users');
     state.users = data.users || [];
     state.currentUserId = data.current_user_id;
@@ -514,7 +538,45 @@
     renderUsers();
   }
 
+  // ── Session security (sign-out after inactivity, maximum session length) ────
+  async function loadSecurity() {
+    const form = $('sec-form');
+    if (!form) return;
+    try {
+      const value = await api('/api/security-settings');
+      $('sec-idle').value = value.idle_timeout_minutes;
+      $('sec-warning').value = value.idle_warning_seconds;
+      $('sec-max').value = value.session_max_hours;
+      $('sec-updated').textContent = value.updated_at
+        ? 'Changed ' + relative(value.updated_at) + (value.updated_by ? ' by ' + value.updated_by : '') : 'Default settings';
+    } catch (error) {
+      $('sec-msg').textContent = 'Could not load: ' + error.message;
+    }
+  }
+
+  async function saveSecurity(event) {
+    event.preventDefault();
+    const msg = $('sec-msg');
+    const body = { idle_timeout_minutes: Number($('sec-idle').value), idle_warning_seconds: Number($('sec-warning').value),
+                   session_max_hours: Number($('sec-max').value) };
+    $('sec-save').disabled = true;
+    msg.className = 'small';
+    msg.textContent = 'Saving…';
+    try {
+      await api('/api/security-settings', { method: 'PUT', body });
+      msg.className = 'small text-success';
+      msg.textContent = 'Saved. It applies to every user from their next action.';
+      await loadSecurity();
+    } catch (error) {
+      msg.className = 'small text-danger';
+      msg.textContent = error.message;
+    } finally {
+      $('sec-save').disabled = false;
+    }
+  }
+
   async function init() {
+    if ($('sec-form')) { $('sec-form').addEventListener('submit', saveSecurity); loadSecurity(); }
     try {
       const catalog = await api('/api/permissions');
       state.catalog = catalog.permissions || [];

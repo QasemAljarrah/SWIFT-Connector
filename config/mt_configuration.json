@@ -75,33 +75,6 @@
       "detect_bic": false,
       "detect_country": false,
       "minimum_score": null
-    },
-    "pacs.008": {
-      "enabled": true,
-      "fields": [
-        "Dbtr:name",
-        "Cdtr:name",
-        "Cdtr:address",
-        "UltmtDbtr:name",
-        "UltmtDbtr:address",
-        "UltmtCdtr:name",
-        "UltmtCdtr:address",
-        "InitgPty:name",
-        "InitgPty:address",
-        "DbtrAgt:name",
-        "CdtrAgt:name",
-        "InstgAgt:name",
-        "InstdAgt:name",
-        "IntrmyAgt1:name",
-        "IntrmyAgt2:name",
-        "IntrmyAgt3:name",
-        "PrvsInstgAgt1:name",
-        "PrvsInstgAgt2:name",
-        "PrvsInstgAgt3:name"
-      ],
-      "detect_bic": false,
-      "detect_country": true,
-      "minimum_score": null
     }
   }
 }

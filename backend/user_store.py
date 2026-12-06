@@ -30,7 +30,7 @@ from .session_manager import UserSession
 
 # â”€â”€ Password hashing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 PBKDF2_ALGORITHM = "pbkdf2_sha256"
-PBKDF2_ITERATIONS = 240_000
+PBKDF2_ITERATIONS = 600_000            # OWASP 2023 figure for PBKDF2-HMAC-SHA256
 SALT_BYTES = 16
 
 # â”€â”€ Roles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -115,14 +115,34 @@ def verify_password(password: str, encoded: str) -> bool:
     return hmac.compare_digest(candidate, expected)
 
 
+def needs_rehash(encoded: str) -> bool:
+    """True for a hash made with fewer rounds than today's setting (upgraded at the next sign-in)."""
+    try:
+        algorithm, iterations, _salt, _digest = encoded.split("$")
+        return algorithm != PBKDF2_ALGORITHM or int(iterations) < PBKDF2_ITERATIONS
+    except (AttributeError, ValueError):
+        return False
+
+
+_DUMMY_HASH: str | None = None
+
+
+def dummy_hash() -> str:
+    """A real hash to check unknown usernames against, so they take as long as real ones."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
+    return _DUMMY_HASH
+
+
 def password_problem(password: str) -> str | None:
     """Return a human-readable reason the password is unacceptable, or None."""
     if len(password) < 8:
         return "The password must be at least 8 characters long."
     if len(password) > 256:
         return "The password must be 256 characters or fewer."
-    if not any(character.isalpha() for character in password):
-        return "The password must contain at least one letter."
+    if not any(character.isupper() for character in password) or not any(character.islower() for character in password):
+        return "The password must contain upper-case and lower-case letters."
     if not any(character.isdigit() for character in password):
         return "The password must contain at least one number."
     return None
@@ -382,7 +402,7 @@ class UserStore:
         record = self._fetch(username)
         if not record:
             # Spend comparable time so absent users are not distinguishable by timing.
-            verify_password(password, hash_password("placeholder"))
+            verify_password(password, dummy_hash())
             self._record_event(username, None, "LOGIN_FAILED", False,
                                "Unknown username.", ip_address)
             raise InvalidCredentials("The username or password is incorrect.")
@@ -432,6 +452,11 @@ class UserStore:
                     "SET failed_attempts = 0, locked_until = NULL, last_login_at = now(), "
                     "updated_at = now() WHERE user_id = :user_id"),
                     {"user_id": record["user_id"]})
+                if needs_rehash(record["password_hash"]):
+                    # Upgrade an older, weaker hash now that the plain password is known.
+                    conn.execute(text(
+                        f"UPDATE {self._qualified('app_users')} SET password_hash = :hash WHERE user_id = :user_id"),
+                        {"hash": hash_password(password), "user_id": record["user_id"]})
         except SQLAlchemyError:
             pass
         self._record_event(username, record["user_id"], "LOGIN_SUCCESS", True,
@@ -853,6 +878,21 @@ class PostgresSessionStore:
         with self._lock:
             self._memory[key] = session
             self._persisted_activity[key] = session.last_activity
+            # Housekeeping: drop expired sessions (memory now, the table at most once an hour).
+            now = time.time()
+            for old_key, old in list(self._memory.items()):
+                if old.expires_at <= now:
+                    self._memory.pop(old_key, None)
+                    self._persisted_activity.pop(old_key, None)
+            purge = now - getattr(self, "_last_purge", 0.0) > 3600
+            if purge:
+                self._last_purge = now
+        if purge:
+            try:
+                with self.engine.begin() as conn:
+                    conn.execute(text(f"DELETE FROM {self._qualified('app_user_sessions')} WHERE expires_at < now()"))
+            except SQLAlchemyError:
+                pass
         try:
             with self.engine.begin() as conn:
                 conn.execute(text(
@@ -954,3 +994,42 @@ class PostgresSessionStore:
             for key, session in list(self._memory.items()):
                 if session.user_id == user_id:
                     self._memory.pop(key, None)
+
+    def key_for(self, session_id: str) -> str:
+        return self._key(session_id)
+
+    def end_other_sessions(self, user_id: int, keep_session_id: str | None = None) -> list[str]:
+        """One session per user: end every other session of this user; returns the keys ended."""
+        keep = self._key(keep_session_id) if keep_session_id else ""
+        ended: list[str] = []
+        try:
+            with self.engine.begin() as conn:
+                ended = [row[0] for row in conn.execute(text(
+                    f"DELETE FROM {self._qualified('app_user_sessions')} WHERE user_id = :user_id "
+                    "AND session_key <> :keep RETURNING session_key"), {"user_id": user_id, "keep": keep}).all()]
+        except SQLAlchemyError:
+            pass
+        with self._lock:
+            for key, session in list(self._memory.items()):
+                if session.user_id == user_id and key != keep:
+                    self._memory.pop(key, None)
+                    self._persisted_activity.pop(key, None)
+                    if key not in ended:
+                        ended.append(key)
+        return ended
+
+    def active_sessions(self) -> list[dict[str, Any]]:
+        """Who is signed in now (for the Users page)."""
+        try:
+            with self.engine.connect() as conn:
+                rows = conn.execute(text(
+                    f"SELECT user_id, ip_address, EXTRACT(EPOCH FROM created_at) AS created_at, "
+                    f"EXTRACT(EPOCH FROM last_seen_at) AS last_activity FROM {self._qualified('app_user_sessions')} "
+                    f"WHERE expires_at > now() AND user_id IS NOT NULL")).mappings().all()
+            return [{key: (float(value) if key in ("created_at", "last_activity") and value is not None else value)
+                     for key, value in row.items()} for row in rows]
+        except SQLAlchemyError:
+            now = time.time()
+            with self._lock:
+                return [{"user_id": s.user_id, "ip_address": None, "created_at": None, "last_activity": s.last_activity}
+                        for s in self._memory.values() if s.user_id is not None and s.expires_at > now]

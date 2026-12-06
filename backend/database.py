@@ -863,7 +863,7 @@ class DatabaseStore:
         query = (query or "").strip()
         status = (status or "").strip().upper()
         where = ["(:q = '' OR m.message_reference ILIKE :like OR m.uetr ILIKE :like OR r.screening_reference ILIKE :like "
-                 "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR CAST(r.screening_details AS TEXT) ILIKE :like)"]
+                 "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR (r.screening_details->'request_body'->>'name') ILIKE :like)"]
         params: dict[str, Any] = {"q": query, "like": f"%{query}%", "limit": limit, "offset": offset}
         from .case_filters import order_by
         if message_ids is not None:       # "waiting for action": only these messages
@@ -939,7 +939,7 @@ class DatabaseStore:
         query = (query or "").strip()
         status = (status or "").strip().upper()
         where = ["(:q = '' OR m.message_reference ILIKE :like OR m.uetr ILIKE :like OR r.screening_reference ILIKE :like "
-                 "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR CAST(r.screening_details AS TEXT) ILIKE :like)"]
+                 "OR CAST(r.result_id AS TEXT) = :q OR CAST(r.message_id AS TEXT) = :q OR (r.screening_details->'request_body'->>'name') ILIKE :like)"]
         params: dict[str, Any] = {"q": query, "like": f"%{query}%", "limit": limit, "offset": offset}
         if message_ids is not None:
             if message_ids:
@@ -1271,12 +1271,17 @@ class DatabaseStore:
 
         if query:
             q = query.strip()
-            conditions.append(
-                "(full_bic ILIKE :like OR bic8 ILIKE :like "
-                "OR institution_name ILIKE :like OR city ILIKE :like "
-                "OR country_name ILIKE :like OR location ILIKE :like)"
-            )
-            params["like"] = f"%{q}%"
+            if re.fullmatch(r"[A-Za-z]{6}[A-Za-z0-9]{2}(?:[A-Za-z0-9]{3})?", q):
+                # A BIC: a prefix lookup on the indexed code instead of scanning every text column.
+                conditions.append("full_bic LIKE :prefix")
+                params["prefix"] = q.upper() + "%"
+            else:
+                conditions.append(
+                    "(full_bic ILIKE :like "
+                    "OR institution_name ILIKE :like OR city ILIKE :like "
+                    "OR country_name ILIKE :like OR location ILIKE :like)"
+                )
+                params["like"] = f"%{q}%"
 
         if country:
             c = country.strip()
@@ -1313,7 +1318,14 @@ class DatabaseStore:
                 """)
                 rows = conn.execute(items_query, params).mappings().all()
 
-                # Global KPIs
+                # Global KPIs and the country list: recounted only when the BIC file changes.
+                version = conn.execute(text(f"SELECT count(*), max(created_at) FROM {table}")).one()
+                cached = getattr(self, "_bic_summary", None)
+                if cached and cached[0] == tuple(version):
+                    kpis, countries, top_countries = cached[1]
+                    return {"items": [{key: _json_safe(value) for key, value in row.items()} for row in rows],
+                            "total": int(total), "limit": limit, "offset": offset, "kpis": kpis,
+                            "top_countries": top_countries, "countries": countries}
                 kpi_row = conn.execute(text(f"""
                     SELECT COUNT(1) as total,
                            COUNT(DISTINCT country_name) as countries,
@@ -1330,16 +1342,19 @@ class DatabaseStore:
                 }
 
                 # Top countries list for dropdown filter
-                top_countries = [
-                    row["country_name"] for row in conn.execute(text(f"""
-                        SELECT country_name, COUNT(1) as cnt
+                # Every country in the BIC file (for the country filter), by name, with its code and size.
+                countries = [
+                    {"iso": row["iso_country"], "name": row["name"], "count": int(row["cnt"])}
+                    for row in conn.execute(text(f"""
+                        SELECT iso_country, max(country_name) AS name, COUNT(1) AS cnt
                         FROM {table}
-                        WHERE country_name != ''
-                        GROUP BY country_name
-                        ORDER BY cnt DESC
-                        LIMIT 35
+                        WHERE coalesce(iso_country, '') <> ''
+                        GROUP BY iso_country
+                        ORDER BY max(country_name), iso_country
                     """)).mappings().all()
                 ]
+                top_countries = [item["name"] for item in sorted(countries, key=lambda item: -item["count"])[:35]]
+                self._bic_summary = (tuple(version), (kpis, countries, top_countries))
 
         except SQLAlchemyError as exc:
             raise DatabaseUnavailable(f"Could not load BIC directory records ({type(exc).__name__}).") from exc
@@ -1350,7 +1365,8 @@ class DatabaseStore:
             "limit": limit,
             "offset": offset,
             "kpis": kpis,
-            "top_countries": top_countries
+            "top_countries": top_countries,
+            "countries": countries
         }
 
     def get_bic_detail(self, bic_id: int) -> dict[str, Any] | None:
@@ -1370,17 +1386,20 @@ class DatabaseStore:
         if len(normalized) not in (8, 11):
             return None
         try:
-            if not inspect(self.engine).has_table("swift_bic_directory", schema=self.schema):
-                return None
+            if not getattr(self, "_bic_table_seen", False):
+                if not inspect(self.engine).has_table("swift_bic_directory", schema=self.schema):
+                    return None
+                self._bic_table_seen = True             # checked once; the table is not dropped at runtime
             table = self._qualified("swift_bic_directory")
             with self.engine.connect() as conn:
+                # Codes are stored in upper case by the importer, so the plain indexes (full_bic, bic8) are used.
                 row = conn.execute(text(f"""
                     SELECT bic_id, full_bic, bic8, branch_code, iso_country,
                            institution_name, city, country_name
                     FROM {table}
-                    WHERE upper(full_bic) = :bic
-                       OR (:bic_length = 8 AND upper(bic8) = :bic)
-                       OR (:bic_length = 11 AND upper(bic8) = :bic8)
+                    WHERE full_bic = :bic
+                       OR (:bic_length = 8 AND bic8 = :bic)
+                       OR (:bic_length = 11 AND bic8 = :bic8)
                     ORDER BY CASE WHEN upper(full_bic) = :bic THEN 0
                                   WHEN branch_code = 'XXX' THEN 1 ELSE 2 END,
                              full_bic
@@ -1390,6 +1409,30 @@ class DatabaseStore:
             return {key: _json_safe(value) for key, value in row.items()} if row else None
         except SQLAlchemyError as exc:
             raise DatabaseUnavailable(f"Could not resolve message BIC from the directory ({type(exc).__name__}).") from exc
+
+    def bic_directory_version(self) -> tuple[int, str | None]:
+        """Row count and last load time of the BIC file: changes whenever the file is loaded again."""
+        try:
+            if not inspect(self.engine).has_table("swift_bic_directory", schema=self.schema):
+                return (0, None)
+            with self.engine.connect() as conn:
+                count, loaded = conn.execute(text(
+                    f"SELECT count(*), max(created_at) FROM {self._qualified('swift_bic_directory')}")).one()
+            return (int(count), str(loaded) if loaded else None)
+        except SQLAlchemyError as exc:
+            raise DatabaseUnavailable(f"Could not read the BIC directory ({type(exc).__name__}).") from exc
+
+    def bic_directory_rows(self) -> list[dict[str, Any]]:
+        """Every BIC with its institution, city and country name (one read, for the in-memory index)."""
+        try:
+            if not inspect(self.engine).has_table("swift_bic_directory", schema=self.schema):
+                return []
+            with self.engine.connect() as conn:
+                return [dict(row) for row in conn.execute(text(
+                    f"SELECT full_bic, iso_country, institution_name, city, country_name "
+                    f"FROM {self._qualified('swift_bic_directory')}")).mappings()]
+        except SQLAlchemyError as exc:
+            raise DatabaseUnavailable(f"Could not read the BIC directory ({type(exc).__name__}).") from exc
 
     # ── Local Country Detection ──────────────────────────────────────────────
     def _country_ready(self) -> Engine:

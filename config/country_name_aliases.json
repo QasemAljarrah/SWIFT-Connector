@@ -1,0 +1,9 @@
+{
+  "description": "Country names used in the SWIFT BIC directory that the ISO 3166 table does not know, mapped to the country code. Add a line here instead of changing code.",
+  "names": {
+    "KOSOVO, REPUBLIC OF": "XK",
+    "KOSOVO": "XK",
+    "ST HELENA,ASCENSION AND TRISTAN DA CUNHA": "SH",
+    "ST HELENA, ASCENSION AND TRISTAN DA CUNHA": "SH"
+  }
+}

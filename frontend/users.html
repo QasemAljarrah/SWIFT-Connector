@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Users &amp; permissions - SWIFT Screening Connector</title>
-<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=5" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=14" rel="stylesheet"><link href="/static/css/auth.css?v=7" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
+<link href="/static/vendor/bootstrap.min.css" rel="stylesheet"><link href="/static/css/tokens.css?v=5" rel="stylesheet"><link href="/static/css/style.css?v=12" rel="stylesheet"><link href="/static/css/theme.css?v=14" rel="stylesheet"><link href="/static/css/auth.css?v=9" rel="stylesheet"><link href="/static/css/styles.css?v=2" rel="stylesheet">  <script>
     (function(){
       const t = localStorage.getItem('swift_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', t);
@@ -129,6 +129,31 @@
     </div>
   </section>
 
+  <section class="info-card um-security mb-4" aria-labelledby="sec-title">
+    <div class="um-security-head">
+      <h2 class="h5 mb-0" id="sec-title">Session security</h2>
+      <span class="um-security-note" id="sec-updated"></span>
+    </div>
+    <form class="um-security-form" id="sec-form" novalidate>
+      <label class="um-security-field">
+        <span>Sign out after inactivity</span>
+        <span class="um-security-input"><input type="number" class="form-control" id="sec-idle" min="5" max="240" step="1" required><em>minutes</em></span>
+      </label>
+      <label class="um-security-field">
+        <span>Warn before sign-out</span>
+        <span class="um-security-input"><input type="number" class="form-control" id="sec-warning" min="30" max="300" step="10" required><em>seconds</em></span>
+      </label>
+      <label class="um-security-field">
+        <span>Maximum session length</span>
+        <span class="um-security-input"><input type="number" class="form-control" id="sec-max" min="1" max="24" step="1" required><em>hours</em></span>
+      </label>
+      <div class="um-security-actions">
+        <button type="submit" class="btn btn-primary" id="sec-save">Save</button>
+        <span class="small" id="sec-msg" role="status"></span>
+      </div>
+    </form>
+  </section>
+
   <section class="info-card">
     <div class="section-heading d-flex justify-content-between align-items-center mb-2">
       <div><h2 class="h5 mb-0">Recent account activity</h2></div>
@@ -201,7 +226,7 @@
           <label class="form-label" for="f-password2">Confirm password</label>
           <input class="form-control" id="f-password2" type="password" autocomplete="new-password" maxlength="256">
         </div>
-        <div class="col-12"><div class="form-text" id="password-help">At least 8 characters, including a letter and a number.</div></div>
+        <div class="col-12"><div class="form-text" id="password-help">At least 8 characters, with upper- and lower-case letters and a number.</div></div>
       </div>
 
       <div id="status-section">
@@ -224,4 +249,4 @@
     </div>
   </form>
 </aside>
-<script src="/static/js/workspace.js?v=24"></script><script src="/static/js/users.js?v=5"></script></body></html>
+<script src="/static/js/workspace.js?v=25"></script><script src="/static/js/users.js?v=7"></script></body></html>

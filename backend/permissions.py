@@ -225,6 +225,10 @@ _RULES: list[tuple[set[str] | None, str, object]] = [
     ({"POST"}, r"/api/config", ("settings.manage",)),
     # Choosing the screening API method (token-protected or not) is for administrators only.
     (_ANY, r"/api/auth-api(/(test|preview))?", ADMIN),
+    # Session security (inactivity sign-out, maximum session length): administrators only.
+    (_ANY, r"/api/security-settings", ADMIN),
+    # Installing the connector's tables on Oracle: administrators only.
+    (_ANY, r"/api/oracle-install/(structure|check|script|download|install)", ADMIN),
     ({"POST"}, r"/api/mt-config", ("settings.manage",)),
     (_ANY, r"/api/database/(config|test-connection)", ("settings.manage",)),
     ({"GET"}, r"/api/system/overview", ("settings.manage",)),

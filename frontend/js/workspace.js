@@ -20,7 +20,7 @@
       if (response.status === 401 && path.startsWith('/api/') && !path.startsWith('/api/auth/') && !redirectingToLogin) {
         redirectingToLogin = true;
         const body = await response.clone().json().catch(() => ({}));
-        window.location.href = loginUrl(body.reason === 'idle' ? 'idle' : 'expired');
+        window.location.href = loginUrl(['idle', 'replaced', 'admin'].includes(body.reason) ? body.reason : 'expired');
       }
     } catch (e) { /* never break the caller */ }
     return response;
@@ -328,7 +328,7 @@
       '<input class="form-control" id="pw-current" type="password" autocomplete="current-password" maxlength="256" required></div>' +
       '<div class="mb-3"><label class="form-label" for="pw-new">New password</label>' +
       '<input class="form-control" id="pw-new" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>' +
-      '<div class="form-text">At least 8 characters, including a letter and a number.</div></div>' +
+      '<div class="form-text">At least 8 characters, with upper- and lower-case letters and a number.</div></div>' +
       '<div><label class="form-label" for="pw-confirm">Confirm new password</label>' +
       '<input class="form-control" id="pw-confirm" type="password" autocomplete="new-password" maxlength="256" required></div>' +
       '</div>' +
@@ -367,8 +367,8 @@
     const next = document.getElementById('pw-new').value;
     const confirm = document.getElementById('pw-confirm').value;
     if (!current || !next) return fail('Fill in every field.');
-    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) {
-      return fail('The new password must be at least 8 characters and contain a letter and a number.');
+    if (next.length < 8 || !/[A-Z]/.test(next) || !/[a-z]/.test(next) || !/\d/.test(next)) {
+      return fail('The new password must be at least 8 characters with upper- and lower-case letters and a number.');
     }
     if (next !== confirm) return fail('The new passwords do not match.');
     const button = document.getElementById('pw-submit');

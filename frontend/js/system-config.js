@@ -753,7 +753,7 @@ function accountReady() {
 }
 
 function operationsOnly() {
-  for (const name of ['api', 'database', 'oracle']) {
+  for (const name of ['api', 'database', 'oracle', 'oracleinstall']) {
     document.querySelector(`.cc-tab[data-tab="${name}"]`)?.remove();
     $(`panel-${name}`)?.remove();
   }
